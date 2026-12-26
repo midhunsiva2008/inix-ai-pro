@@ -1,0 +1,18 @@
+{
+  "name": "INIX AI",
+  "short_name": "INIX AI",
+  "description": "A locally developed conversational chatbot using PyTorch and FastAPI.",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "background_color": "#0b0e14",
+  "theme_color": "#0b0e14",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

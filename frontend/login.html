@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#090b10" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="INIX AI" />
+  <title>Sign In · INIX AI Pro</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="stylesheet" href="css/auth.css" />
+</head>
+<body>
+  <div class="auth-layout">
+    <!-- Left showcase panel -->
+    <section class="brand-panel" aria-label="About INIX AI">
+      <div class="brand-glow brand-glow-1" aria-hidden="true"></div>
+      <div class="brand-glow brand-glow-2" aria-hidden="true"></div>
+
+      <div class="brand-content">
+        <div class="brand-header">
+          <div class="brand-logo" aria-hidden="true">✦</div>
+          <div>
+            <div class="brand-wordmark">INIX AI</div>
+            <div class="brand-tagline">Conversational Intelligence Workspace</div>
+          </div>
+        </div>
+
+        <h1 class="hero-title">
+          Your private, fast AI workspace — built from the ground up.
+        </h1>
+        <p class="hero-copy">
+          Chat with a custom-trained PyTorch Transformer running on CPU, with secure
+          accounts and persistent conversation history powered by MongoDB.
+        </p>
+
+        <div class="feature-grid">
+          <div class="feature-card">
+            <div class="feature-icon" aria-hidden="true">⚡</div>
+            <div>
+              <h3>PyTorch CPU Engine</h3>
+              <p>Custom tokenizer, neural checkpoint, and transparent greedy decoding.</p>
+            </div>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon" aria-hidden="true">🗄️</div>
+            <div>
+              <h3>MongoDB History</h3>
+              <p>Every conversation is saved to your account and synced across devices.</p>
+            </div>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon" aria-hidden="true">🔒</div>
+            <div>
+              <h3>Secure Sessions</h3>
+              <p>Salted scrypt password hashing with HttpOnly revocable sessions.</p>
+            </div>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon" aria-hidden="true">🔬</div>
+            <div>
+              <h3>Pipeline Inspector</h3>
+              <p>Inspect tokens, vocabulary IDs, unknown words, and latency live.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="status-card" id="systemStatusCard">
+        <span class="status-dot" id="systemStatusDot" data-state="checking" aria-hidden="true"></span>
+        <div class="status-meta">
+          <strong id="systemStatusTitle">Checking server & database...</strong>
+          <span id="systemStatusDetail">Connecting to FastAPI backend</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right auth form panel -->
+    <main class="form-panel">
+      <div class="mobile-brand">
+        <div class="brand-logo small" aria-hidden="true">✦</div>
+        <span class="brand-wordmark">INIX AI</span>
+      </div>
+
+      <div class="auth-card">
+        <div class="auth-card-header">
+          <h2 id="authHeading">Welcome back</h2>
+          <p id="authSubheading">Sign in to access your saved conversations.</p>
+        </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button
+            type="button"
+            role="tab"
+            id="tabLogin"
+            class="auth-tab active"
+            aria-selected="true"
+            aria-controls="loginForm"
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tabRegister"
+            class="auth-tab"
+            aria-selected="false"
+            aria-controls="registerForm"
+          >
+            Create Account
+          </button>
+        </div>
+
+        <div class="alert alert-error" id="authError" role="alert" hidden></div>
+        <div class="alert alert-success" id="authSuccess" role="status" hidden></div>
+
+        <!-- Login Form -->
+        <form id="loginForm" class="auth-form" autocomplete="on" novalidate>
+          <div class="field">
+            <label for="loginEmail">Email address</label>
+            <input
+              type="email"
+              id="loginEmail"
+              name="email"
+              placeholder="you@example.com"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="field">
+            <label for="loginPassword">Password</label>
+            <div class="input-with-action">
+              <input
+                type="password"
+                id="loginPassword"
+                name="password"
+                placeholder="Enter your password"
+                autocomplete="current-password"
+                required
+              />
+              <button
+                type="button"
+                class="toggle-pw"
+                data-target="loginPassword"
+                aria-label="Show password"
+              >
+                Show
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="submit-btn" id="loginSubmit">
+            <span class="btn-text">Sign In</span>
+            <span class="spinner" hidden aria-hidden="true"></span>
+          </button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" class="auth-form" autocomplete="on" novalidate hidden>
+          <div class="field">
+            <label for="regName">Full name</label>
+            <input
+              type="text"
+              id="regName"
+              name="name"
+              placeholder="Midhun M S"
+              autocomplete="name"
+              minlength="2"
+              maxlength="80"
+              required
+            />
+          </div>
+
+          <div class="field">
+            <label for="regEmail">Email address</label>
+            <input
+              type="email"
+              id="regEmail"
+              name="email"
+              placeholder="you@example.com"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="field">
+            <label for="regPassword">Password</label>
+            <div class="input-with-action">
+              <input
+                type="password"
+                id="regPassword"
+                name="password"
+                placeholder="At least 8 characters"
+                autocomplete="new-password"
+                minlength="8"
+                maxlength="128"
+                required
+              />
+              <button
+                type="button"
+                class="toggle-pw"
+                data-target="regPassword"
+                aria-label="Show password"
+              >
+                Show
+              </button>
+            </div>
+            <div class="strength-bar" aria-hidden="true">
+              <div class="strength-fill" id="strengthFill"></div>
+            </div>
+            <span class="field-hint" id="strengthLabel">Use 8+ characters with letters and numbers.</span>
+          </div>
+
+          <div class="field">
+            <label for="regConfirm">Confirm password</label>
+            <input
+              type="password"
+              id="regConfirm"
+              name="confirm"
+              placeholder="Re-enter your password"
+              autocomplete="new-password"
+              required
+            />
+          </div>
+
+          <button type="submit" class="submit-btn" id="registerSubmit">
+            <span class="btn-text">Create Account</span>
+            <span class="spinner" hidden aria-hidden="true"></span>
+          </button>
+        </form>
+
+        <p class="auth-footnote">
+          Your password is hashed with salted scrypt before storage. Sessions are stored securely with server-side revocation.
+        </p>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/auth.js"></script>
+</body>
+</html>

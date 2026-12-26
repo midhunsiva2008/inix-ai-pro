@@ -1,0 +1,365 @@
+"""FastAPI server for INIX AI Pro (Login + MongoDB Atlas + PyTorch AI Chatbot)."""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from backend.auth import (
+    RateLimiter,
+    clear_session_cookie,
+    client_ip,
+    extract_token,
+    generate_session_token,
+    hash_password,
+    hash_session_token,
+    normalize_email,
+    pick_avatar_color,
+    public_user,
+    set_session_cookie,
+    validate_email,
+    validate_name,
+    validate_password,
+    verify_password,
+)
+from backend.database import (
+    DatabaseUnavailableError,
+    DuplicateEmailError,
+    MongoAtlasDB,
+)
+from backend.engine import InixEngine
+
+FRONTEND_DIR = ROOT_DIR / "frontend"
+MAX_MESSAGE_LENGTH = 500
+SESSION_TTL_DAYS = max(1, int(os.getenv("INIX_SESSION_DAYS", "14")))
+
+app = FastAPI(
+    title="INIX AI Pro API",
+    description="Standalone AI chatbot website with authentication and MongoDB Atlas.",
+    version="1.0.0",
+)
+
+_default_origins = "http://127.0.0.1:8000,http://localhost:8000,http://127.0.0.1:5500,http://localhost:5500"
+allowed_origins = [
+    origin.strip()
+    for origin in os.getenv("INIX_ALLOWED_ORIGINS", _default_origins).split(",")
+    if origin.strip() and origin.strip() != "*"
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
+)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next: Any) -> Response:
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "same-origin"
+    return response
+
+
+login_limiter = RateLimiter(max_requests=20, window_seconds=60)
+register_limiter = RateLimiter(max_requests=10, window_seconds=60)
+
+engine = InixEngine()
+db = MongoAtlasDB()
+
+
+# --- Schemas ---
+
+
+class RegisterRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=80)
+    email: str = Field(..., min_length=3, max_length=254)
+    password: str = Field(..., min_length=8, max_length=128)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=254)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class ConversationCreateRequest(BaseModel):
+    title: str = Field(default="New chat", max_length=80)
+
+
+class ConversationRenameRequest(BaseModel):
+    title: str = Field(..., min_length=1, max_length=80)
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., max_length=MAX_MESSAGE_LENGTH)
+    conversation_id: str | None = Field(default=None, max_length=64)
+
+
+def _auto_title(message: str) -> str:
+    cleaned = " ".join(message.strip().split())
+    return cleaned if len(cleaned) <= 44 else cleaned[:41].rstrip() + "..."
+
+
+def get_current_user(request: Request) -> dict[str, Any]:
+    token = extract_token(request)
+    if not token:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    try:
+        user = db.get_session_user(hash_session_token(token))
+    except DatabaseUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if not user:
+        raise HTTPException(status_code=401, detail="Session expired. Please sign in again.")
+    return user
+
+
+if FRONTEND_DIR.exists():
+    app.mount("/app", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
+
+
+@app.get("/")
+def root(request: Request) -> Any:
+    accept = request.headers.get("accept", "")
+    if "text/html" in accept and "application/json" not in accept:
+        return RedirectResponse(url="/app/")
+    return {
+        "name": "INIX AI Pro",
+        "status": "online" if engine.ready else "degraded",
+        "database": db.status(),
+        "ui_url": "/app/",
+        "login_url": "/app/login.html",
+    }
+
+
+@app.get("/health")
+def health() -> dict[str, Any]:
+    db_status = db.status()
+    return {
+        "status": "healthy" if engine.ready else "unhealthy",
+        "model_loaded": engine.ready,
+        "model": engine.model_name,
+        "metadata": engine.metadata,
+        "database": db_status,
+        "error": engine.load_error,
+    }
+
+
+# --- Auth ---
+
+
+@app.post("/api/auth/register", status_code=201)
+def register(payload: RegisterRequest, request: Request, response: Response) -> dict[str, Any]:
+    register_limiter.check(f"reg:{client_ip(request)}")
+    try:
+        name = validate_name(payload.name)
+        email = validate_email(payload.email)
+        password = validate_password(payload.password)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    try:
+        user = db.create_user(
+            name=name,
+            email=email,
+            password_hash=hash_password(password),
+            avatar_color=pick_avatar_color(email),
+        )
+        token = generate_session_token()
+        db.create_session(user["id"], hash_session_token(token), ttl_days=SESSION_TTL_DAYS)
+    except DuplicateEmailError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DatabaseUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    set_session_cookie(response, request, token, ttl_days=SESSION_TTL_DAYS)
+    return {"user": public_user(user), "token": token, "database": db.status()}
+
+
+@app.post("/api/auth/login")
+def login(payload: LoginRequest, request: Request, response: Response) -> dict[str, Any]:
+    login_limiter.check(f"login:{client_ip(request)}")
+    email = normalize_email(payload.email)
+    try:
+        user = db.get_user_by_email(email)
+    except DatabaseUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    if not user or not verify_password(payload.password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+
+    try:
+        db.update_last_login(user["id"])
+        token = generate_session_token()
+        db.create_session(user["id"], hash_session_token(token), ttl_days=SESSION_TTL_DAYS)
+    except DatabaseUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    set_session_cookie(response, request, token, ttl_days=SESSION_TTL_DAYS)
+    return {"user": public_user(user), "token": token, "database": db.status()}
+
+
+@app.post("/api/auth/logout")
+def logout(request: Request, response: Response) -> dict[str, Any]:
+    token = extract_token(request)
+    if token:
+        try:
+            db.delete_session(hash_session_token(token))
+        except DatabaseUnavailableError:
+            pass
+    clear_session_cookie(response)
+    return {"ok": True}
+
+
+@app.get("/api/auth/me")
+def me(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+    try:
+        stats = db.get_user_stats(current_user["id"])
+    except DatabaseUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {
+        "user": public_user(current_user),
+        "stats": stats,
+        "database": db.status(),
+        "model": {"name": engine.model_name, **engine.metadata},
+    }
+
+
+# --- Conversations ---
+
+
+@app.get("/api/conversations")
+def list_conversations(
+    q: str | None = Query(default=None, max_length=100),
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    try:
+        return {"conversations": db.list_conversations(current_user["id"], search=q)}
+    except DatabaseUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/conversations", status_code=201)
+def create_conversation(
+    payload: ConversationCreateRequest,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    try:
+        return {"conversation": db.create_conversation(current_user["id"], title=payload.title)}
+    except DatabaseUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/api/conversations/{conversation_id}")
+def get_conversation_detail(
+    conversation_id: str,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    try:
+        conv = db.get_conversation(conversation_id, current_user["id"])
+        if not conv:
+            raise HTTPException(status_code=404, detail="Conversation not found.")
+        return {
+            "conversation": conv,
+            "messages": db.list_messages(conversation_id, current_user["id"]),
+        }
+    except DatabaseUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.patch("/api/conversations/{conversation_id}")
+def rename_conversation(
+    conversation_id: str,
+    payload: ConversationRenameRequest,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    clean_title = " ".join(payload.title.strip().split())
+    if not clean_title:
+        raise HTTPException(status_code=400, detail="Title cannot be empty.")
+    try:
+        conv = db.rename_conversation(conversation_id, current_user["id"], clean_title)
+    except DatabaseUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return {"conversation": conv}
+
+
+@app.delete("/api/conversations/{conversation_id}")
+def delete_conversation(
+    conversation_id: str,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    try:
+        if not db.delete_conversation(conversation_id, current_user["id"]):
+            raise HTTPException(status_code=404, detail="Conversation not found.")
+        return {"ok": True}
+    except DatabaseUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.delete("/api/conversations")
+def clear_all_conversations(
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    try:
+        return {"ok": True, "deleted": db.delete_all_conversations(current_user["id"])}
+    except DatabaseUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+# --- Chat ---
+
+
+@app.post("/api/chat")
+def persistent_chat(
+    payload: ChatRequest,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    message = payload.message.strip()
+    if not message:
+        raise HTTPException(status_code=400, detail="Message cannot be empty.")
+    if not engine.ready:
+        raise HTTPException(status_code=503, detail=engine.load_error or "Model not loaded.")
+
+    uid = current_user["id"]
+    try:
+        if payload.conversation_id:
+            conv = db.get_conversation(payload.conversation_id, uid)
+            if not conv:
+                raise HTTPException(status_code=404, detail="Conversation not found.")
+            if conv["message_count"] == 0 and conv["title"] == "New chat":
+                conv = db.rename_conversation(conv["id"], uid, _auto_title(message)) or conv
+        else:
+            conv = db.create_conversation(uid, title=_auto_title(message))
+
+        user_msg = db.add_message(conv["id"], uid, "user", message)
+        answer, pipeline = engine.generate_reply(message)
+        assistant_msg = db.add_message(
+            conv["id"], uid, "assistant", answer, model=engine.model_name, pipeline=pipeline
+        )
+        updated_conv = db.get_conversation(conv["id"], uid) or conv
+    except DatabaseUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    return {
+        "conversation": updated_conv,
+        "user_message": user_msg,
+        "assistant_message": assistant_msg,
+        "model": engine.model_name,
+        "pipeline": pipeline,
+    }
