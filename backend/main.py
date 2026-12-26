@@ -1,4 +1,4 @@
-"""FastAPI server for INIX AI Pro (Login + MongoDB Atlas + PyTorch AI Chatbot)."""
+"""FastAPI server for INIX AI Pro (Claude-style UI, Camera, Photo Search, Casual Chat & MongoDB Atlas)."""
 
 from __future__ import annotations
 
@@ -34,24 +34,32 @@ from backend.auth import (
     validate_password,
     verify_password,
 )
+from backend.chat_engine import (
+    detect_photo_search_query,
+    generate_conversational_reply,
+)
 from backend.database import (
     DatabaseUnavailableError,
     DuplicateEmailError,
     MongoAtlasDB,
 )
 from backend.engine import InixEngine
+from backend.vision import analyze_and_prepare_photo
 
 FRONTEND_DIR = ROOT_DIR / "frontend"
-MAX_MESSAGE_LENGTH = 500
+MAX_MESSAGE_LENGTH = 2000
 SESSION_TTL_DAYS = max(1, int(os.getenv("INIX_SESSION_DAYS", "14")))
 
 app = FastAPI(
     title="INIX AI Pro API",
-    description="Standalone AI chatbot website with authentication and MongoDB Atlas.",
-    version="1.0.0",
+    description=(
+        "Claude-inspired AI chatbot with live camera capture, photo analysis & search, "
+        "casual conversation, PyTorch CPU engine, and MongoDB Atlas persistence."
+    ),
+    version="2.0.0",
 )
 
-_default_origins = "http://127.0.0.1:8000,http://localhost:8000,http://127.0.0.1:5500,http://localhost:5500"
+_default_origins = "http://127.0.0.1:8000,http://localhost:8000,http://127.0.0.1:8001,http://localhost:8001,http://127.0.0.1:5500,http://localhost:5500"
 allowed_origins = [
     origin.strip()
     for origin in os.getenv("INIX_ALLOWED_ORIGINS", _default_origins).split(",")
@@ -105,14 +113,44 @@ class ConversationRenameRequest(BaseModel):
     title: str = Field(..., min_length=1, max_length=80)
 
 
+class PhotoUploadRequest(BaseModel):
+    image_data_url: str = Field(..., min_length=32)
+    filename: str = Field(default="photo.jpg", max_length=120)
+    source: str = Field(default="upload", max_length=16)
+    note: str = Field(default="", max_length=300)
+
+
 class ChatRequest(BaseModel):
-    message: str = Field(..., max_length=MAX_MESSAGE_LENGTH)
+    message: str = Field(default="", max_length=MAX_MESSAGE_LENGTH)
     conversation_id: str | None = Field(default=None, max_length=64)
+    image_data_url: str | None = Field(default=None)
+    image_filename: str = Field(default="photo.jpg", max_length=120)
+    image_source: str = Field(default="upload", max_length=16)
+    photo_id: str | None = Field(default=None, max_length=64)
 
 
-def _auto_title(message: str) -> str:
+def _auto_title(message: str, has_photo: bool = False) -> str:
     cleaned = " ".join(message.strip().split())
+    if not cleaned and has_photo:
+        return "Photo analysis"
     return cleaned if len(cleaned) <= 44 else cleaned[:41].rstrip() + "..."
+
+
+def _compact_photo_ref(photo: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": photo["id"],
+        "filename": photo["filename"],
+        "source": photo["source"],
+        "orientation": photo["orientation"],
+        "lighting": photo["lighting"],
+        "tone": photo["tone"],
+        "dominant_colors": photo["dominant_colors"],
+        "tags": photo["tags"],
+        "caption": photo["caption"],
+        "width": photo["width"],
+        "height": photo["height"],
+        "thumb_data_url": photo.get("thumb_data_url"),
+    }
 
 
 def get_current_user(request: Request) -> dict[str, Any]:
@@ -139,7 +177,9 @@ def root(request: Request) -> Any:
         return RedirectResponse(url="/app/")
     return {
         "name": "INIX AI Pro",
+        "version": "2.0.0",
         "status": "online" if engine.ready else "degraded",
+        "vision_cloud_enabled": bool(os.getenv("GEMINI_API_KEY", "").strip()),
         "database": db.status(),
         "ui_url": "/app/",
         "login_url": "/app/login.html",
@@ -148,13 +188,13 @@ def root(request: Request) -> Any:
 
 @app.get("/health")
 def health() -> dict[str, Any]:
-    db_status = db.status()
     return {
         "status": "healthy" if engine.ready else "unhealthy",
         "model_loaded": engine.ready,
         "model": engine.model_name,
+        "vision_cloud_enabled": bool(os.getenv("GEMINI_API_KEY", "").strip()),
         "metadata": engine.metadata,
-        "database": db_status,
+        "database": db.status(),
         "error": engine.load_error,
     }
 
@@ -235,7 +275,11 @@ def me(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, An
         "user": public_user(current_user),
         "stats": stats,
         "database": db.status(),
-        "model": {"name": engine.model_name, **engine.metadata},
+        "model": {
+            "name": engine.model_name,
+            "vision_cloud_enabled": bool(os.getenv("GEMINI_API_KEY", "").strip()),
+            **engine.metadata,
+        },
     }
 
 
@@ -322,7 +366,74 @@ def clear_all_conversations(
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
-# --- Chat ---
+# --- Photos (Camera & Photo Search) ---
+
+
+@app.get("/api/photos")
+def list_photos(
+    q: str | None = Query(default=None, max_length=120),
+    source: str | None = Query(default=None, max_length=16),
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    try:
+        items = db.list_photos(current_user["id"], search=q, source=source)
+    except DatabaseUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"photos": items}
+
+
+@app.post("/api/photos", status_code=201)
+def upload_photo(
+    payload: PhotoUploadRequest,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    try:
+        meta = analyze_and_prepare_photo(
+            data_url=payload.image_data_url,
+            filename=payload.filename,
+            source=payload.source,
+            user_note=payload.note,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    try:
+        saved = db.save_photo(current_user["id"], meta)
+    except DatabaseUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"photo": saved}
+
+
+@app.get("/api/photos/{photo_id}")
+def get_photo_detail(
+    photo_id: str,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    try:
+        photo = db.get_photo(photo_id, current_user["id"], include_full=True)
+    except DatabaseUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if not photo:
+        raise HTTPException(status_code=404, detail="Photo not found.")
+    return {"photo": photo}
+
+
+@app.delete("/api/photos/{photo_id}")
+def delete_photo(
+    photo_id: str,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    try:
+        if not db.delete_photo(photo_id, current_user["id"]):
+            raise HTTPException(status_code=404, detail="Photo not found.")
+    except DatabaseUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"ok": True}
+
+
+# --- Chat (Casual + Camera/Photo + Photo Search + PyTorch) ---
 
 
 @app.post("/api/chat")
@@ -331,26 +442,94 @@ def persistent_chat(
     current_user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, Any]:
     message = payload.message.strip()
-    if not message:
-        raise HTTPException(status_code=400, detail="Message cannot be empty.")
-    if not engine.ready:
-        raise HTTPException(status_code=503, detail=engine.load_error or "Model not loaded.")
+    has_image = bool(payload.image_data_url)
+    has_photo_ref = bool(payload.photo_id)
+    if not message and not has_image and not has_photo_ref:
+        raise HTTPException(status_code=400, detail="Please enter a message or attach a photo.")
 
     uid = current_user["id"]
+    photo_saved: dict[str, Any] | None = None
+    photo_b64: str | None = None
+    matched_photos: list[dict[str, Any]] | None = None
+
     try:
+        # Resolve conversation
         if payload.conversation_id:
             conv = db.get_conversation(payload.conversation_id, uid)
             if not conv:
                 raise HTTPException(status_code=404, detail="Conversation not found.")
             if conv["message_count"] == 0 and conv["title"] == "New chat":
-                conv = db.rename_conversation(conv["id"], uid, _auto_title(message)) or conv
+                conv = (
+                    db.rename_conversation(conv["id"], uid, _auto_title(message, has_image or has_photo_ref))
+                    or conv
+                )
         else:
-            conv = db.create_conversation(uid, title=_auto_title(message))
+            conv = db.create_conversation(
+                uid, title=_auto_title(message, has_image or has_photo_ref)
+            )
 
-        user_msg = db.add_message(conv["id"], uid, "user", message)
-        answer, pipeline = engine.generate_reply(message)
+        history = db.list_messages(conv["id"], uid, limit=16)
+
+        # Case A: new image uploaded or snapped via camera
+        if has_image and payload.image_data_url:
+            try:
+                meta = analyze_and_prepare_photo(
+                    data_url=payload.image_data_url,
+                    filename=payload.image_filename,
+                    source=payload.image_source,
+                    user_note=message,
+                )
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            photo_b64 = meta.get("display_b64")
+            photo_saved = db.save_photo(uid, meta, conversation_id=conv["id"])
+
+        # Case B: asking about an existing photo from the Photo Search gallery
+        elif has_photo_ref and payload.photo_id:
+            existing = db.get_photo(payload.photo_id, uid, include_full=True)
+            if not existing:
+                raise HTTPException(status_code=404, detail="Photo not found.")
+            full_url = existing.get("image_data_url") or ""
+            if "," in full_url:
+                photo_b64 = full_url.split(",", 1)[1]
+            photo_saved = existing
+
+        # Case C: natural-language photo search inside chat
+        else:
+            search_q = detect_photo_search_query(message)
+            if search_q is not None:
+                found = db.list_photos(uid, search=search_q, limit=12)
+                matched_photos = [_compact_photo_ref(p) for p in found]
+
+        user_photo_ref = _compact_photo_ref(photo_saved) if photo_saved else None
+        display_user_text = message or ("📸 Look at this photo" if user_photo_ref else "")
+
+        user_msg = db.add_message(
+            conv["id"],
+            uid,
+            "user",
+            display_user_text,
+            photo=user_photo_ref,
+        )
+
+        answer, pipeline = generate_conversational_reply(
+            message=message,
+            engine=engine,
+            user_name=current_user.get("name"),
+            history=history,
+            photo_doc=photo_saved,
+            photo_b64=photo_b64,
+            matched_photos=matched_photos,
+        )
+
         assistant_msg = db.add_message(
-            conv["id"], uid, "assistant", answer, model=engine.model_name, pipeline=pipeline
+            conv["id"],
+            uid,
+            "assistant",
+            answer,
+            model=engine.model_name,
+            pipeline=pipeline,
+            matched_photos=matched_photos,
         )
         updated_conv = db.get_conversation(conv["id"], uid) or conv
     except DatabaseUnavailableError as exc:
@@ -360,6 +539,8 @@ def persistent_chat(
         "conversation": updated_conv,
         "user_message": user_msg,
         "assistant_message": assistant_msg,
+        "photo": user_photo_ref,
+        "matched_photos": matched_photos,
         "model": engine.model_name,
         "pipeline": pipeline,
     }

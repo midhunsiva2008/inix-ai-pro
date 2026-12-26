@@ -94,8 +94,37 @@ def _doc_message(doc: dict[str, Any]) -> dict[str, Any]:
         "content": doc["content"],
         "model": doc.get("model"),
         "pipeline": doc.get("pipeline"),
+        "photo": doc.get("photo"),
+        "matched_photos": doc.get("matched_photos"),
         "created_at": _iso(doc.get("created_at")),
     }
+
+
+def _doc_photo(doc: dict[str, Any], include_full: bool = False) -> dict[str, Any]:
+    out = {
+        "id": str(doc["_id"]),
+        "user_id": str(doc["user_id"]),
+        "conversation_id": doc.get("conversation_id"),
+        "filename": doc.get("filename", "photo.jpg"),
+        "source": doc.get("source", "upload"),
+        "mime_type": doc.get("mime_type", "image/jpeg"),
+        "width": doc.get("width", 0),
+        "height": doc.get("height", 0),
+        "file_size": doc.get("file_size", 0),
+        "orientation": doc.get("orientation", "square"),
+        "lighting": doc.get("lighting", "balanced"),
+        "tone": doc.get("tone", "neutral"),
+        "contrast": doc.get("contrast", "medium contrast"),
+        "brightness": doc.get("brightness", 128),
+        "dominant_colors": doc.get("dominant_colors", []),
+        "tags": doc.get("tags", []),
+        "caption": doc.get("caption", ""),
+        "thumb_data_url": doc.get("thumb_data_url"),
+        "created_at": _iso(doc.get("created_at")),
+    }
+    if include_full:
+        out["image_data_url"] = doc.get("image_data_url")
+    return out
 
 
 class MongoAtlasDB:
@@ -156,6 +185,8 @@ class MongoAtlasDB:
                     [("conversation_id", ASCENDING), ("created_at", ASCENDING)]
                 )
                 db.messages.create_index([("user_id", ASCENDING)])
+                db.photos.create_index([("user_id", ASCENDING), ("created_at", DESCENDING)])
+                db.photos.create_index([("user_id", ASCENDING), ("tags", ASCENDING)])
 
                 self._client = client
                 self._db = db
@@ -346,6 +377,8 @@ class MongoAtlasDB:
         content: str,
         model: str | None = None,
         pipeline: dict[str, Any] | None = None,
+        photo: dict[str, Any] | None = None,
+        matched_photos: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         db = self._db_ready()
         now = _utc_now()
@@ -356,6 +389,8 @@ class MongoAtlasDB:
             "content": content,
             "model": model,
             "pipeline": pipeline,
+            "photo": photo,
+            "matched_photos": matched_photos,
             "created_at": now,
         }
         res = db.messages.insert_one(doc)
@@ -384,4 +419,99 @@ class MongoAtlasDB:
         return {
             "total_conversations": int(db.conversations.count_documents({"user_id": user_id})),
             "total_messages": int(db.messages.count_documents({"user_id": user_id})),
+            "total_photos": int(db.photos.count_documents({"user_id": user_id})),
         }
+
+    # --- Photos (Camera & Photo Search) ---
+
+    def save_photo(
+        self,
+        user_id: str,
+        meta: dict[str, Any],
+        conversation_id: str | None = None,
+    ) -> dict[str, Any]:
+        db = self._db_ready()
+        now = _utc_now()
+        doc = {
+            "user_id": user_id,
+            "conversation_id": conversation_id,
+            "filename": meta["filename"],
+            "source": meta["source"],
+            "mime_type": meta["mime_type"],
+            "width": meta["width"],
+            "height": meta["height"],
+            "file_size": meta["file_size"],
+            "orientation": meta["orientation"],
+            "lighting": meta["lighting"],
+            "tone": meta["tone"],
+            "contrast": meta["contrast"],
+            "brightness": meta["brightness"],
+            "dominant_colors": meta["dominant_colors"],
+            "tags": meta["tags"],
+            "caption": meta["caption"],
+            "sha256": meta["sha256"],
+            "image_data_url": meta["image_data_url"],
+            "thumb_data_url": meta["thumb_data_url"],
+            "created_at": now,
+        }
+        res = db.photos.insert_one(doc)
+        doc["_id"] = res.inserted_id
+        return _doc_photo(doc, include_full=False)
+
+    def list_photos(
+        self,
+        user_id: str,
+        search: str | None = None,
+        source: str | None = None,
+        limit: int = 60,
+    ) -> list[dict[str, Any]]:
+        db = self._db_ready()
+        query: dict[str, Any] = {"user_id": user_id}
+        if source in {"camera", "upload"}:
+            query["source"] = source
+
+        q = (search or "").strip()
+        if q:
+            tokens = [t for t in re.split(r"\s+", q) if t]
+            and_clauses = []
+            for tok in tokens:
+                rx = {"$regex": re.escape(tok), "$options": "i"}
+                and_clauses.append(
+                    {
+                        "$or": [
+                            {"filename": rx},
+                            {"caption": rx},
+                            {"tags": rx},
+                            {"orientation": rx},
+                            {"lighting": rx},
+                            {"tone": rx},
+                            {"source": rx},
+                            {"dominant_colors.name": rx},
+                        ]
+                    }
+                )
+            if and_clauses:
+                query["$and"] = and_clauses
+
+        projection = {"image_data_url": 0}
+        cursor = (
+            db.photos.find(query, projection).sort("created_at", DESCENDING).limit(limit)
+        )
+        return [_doc_photo(doc, include_full=False) for doc in cursor]
+
+    def get_photo(self, photo_id: str, user_id: str, include_full: bool = True) -> dict[str, Any] | None:
+        db = self._db_ready()
+        oid = _oid(photo_id)
+        if oid is None:
+            return None
+        projection = None if include_full else {"image_data_url": 0}
+        doc = db.photos.find_one({"_id": oid, "user_id": user_id}, projection)
+        return _doc_photo(doc, include_full=include_full) if doc else None
+
+    def delete_photo(self, photo_id: str, user_id: str) -> bool:
+        db = self._db_ready()
+        oid = _oid(photo_id)
+        if oid is None:
+            return False
+        res = db.photos.delete_one({"_id": oid, "user_id": user_id})
+        return res.deleted_count > 0

@@ -1,0 +1,319 @@
+"""Local image analysis, resizing, thumbnailing, and optional Gemini Vision for INIX AI Pro."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import io
+import json
+import math
+import os
+import re
+import urllib.error
+import urllib.request
+from typing import Any
+
+try:
+    from PIL import Image, ImageOps, ImageStat
+
+    PIL_AVAILABLE = True
+except ImportError:
+    PIL_AVAILABLE = False
+
+MAX_UPLOAD_BYTES = 8 * 1024 * 1024  # 8 MB raw image input limit
+MAX_STORED_DIM = 960
+THUMB_DIM = 280
+
+# Named palette for human-friendly color search & descriptions.
+COLOR_PALETTE: list[tuple[str, tuple[int, int, int]]] = [
+    ("black", (18, 18, 22)),
+    ("charcoal", (54, 57, 63)),
+    ("gray", (130, 134, 142)),
+    ("silver", (190, 194, 200)),
+    ("white", (245, 245, 242)),
+    ("cream", (242, 232, 209)),
+    ("red", (210, 48, 48)),
+    ("crimson", (152, 26, 46)),
+    ("terracotta", (214, 114, 82)),
+    ("orange", (238, 132, 42)),
+    ("amber", (234, 179, 8)),
+    ("yellow", (245, 218, 66)),
+    ("olive", (118, 128, 62)),
+    ("green", (46, 160, 88)),
+    ("emerald", (16, 145, 112)),
+    ("teal", (20, 148, 160)),
+    ("cyan", (56, 189, 212)),
+    ("sky blue", (96, 165, 250)),
+    ("blue", (37, 99, 235)),
+    ("navy", (26, 46, 96)),
+    ("indigo", (79, 70, 229)),
+    ("purple", (126, 68, 206)),
+    ("lavender", (182, 162, 232)),
+    ("pink", (236, 114, 164)),
+    ("brown", (124, 78, 48)),
+    ("beige", (214, 190, 152)),
+]
+
+
+def _closest_color_name(rgb: tuple[int, int, int]) -> str:
+    r, g, b = rgb
+    best_name = "neutral"
+    best_dist = float("inf")
+    for name, (cr, cg, cb) in COLOR_PALETTE:
+        # Weighted perceptual Euclidean distance
+        dist = math.sqrt(2 * (r - cr) ** 2 + 4 * (g - cg) ** 2 + 3 * (b - cb) ** 2)
+        if dist < best_dist:
+            best_dist = dist
+            best_name = name
+    return best_name
+
+
+def _rgb_to_hex(rgb: tuple[int, int, int]) -> str:
+    return f"#{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}"
+
+
+def parse_data_url(data_url: str) -> tuple[bytes, str]:
+    """Decode a base64 image data URL safely."""
+    raw = data_url.strip()
+    if raw.startswith("data:"):
+        match = re.match(r"^data:(image/[a-zA-Z0-9.+-]+);base64,(.+)$", raw, flags=re.DOTALL)
+        if not match:
+            raise ValueError("Unsupported image format. Please use JPEG, PNG, or WebP.")
+        mime_type = match.group(1).lower()
+        b64_payload = match.group(2)
+    else:
+        mime_type = "image/jpeg"
+        b64_payload = raw
+
+    if mime_type not in {"image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"}:
+        raise ValueError("Unsupported image type. Allowed: JPEG, PNG, WebP, GIF.")
+
+    try:
+        image_bytes = base64.b64decode(b64_payload, validate=False)
+    except Exception as exc:
+        raise ValueError("Invalid base64 image data.") from exc
+
+    if not image_bytes:
+        raise ValueError("Empty image payload.")
+    if len(image_bytes) > MAX_UPLOAD_BYTES:
+        raise ValueError("Image is too large (max 8 MB).")
+
+    return image_bytes, ("image/jpeg" if mime_type == "image/jpg" else mime_type)
+
+
+def analyze_and_prepare_photo(
+    data_url: str,
+    filename: str = "photo.jpg",
+    source: str = "upload",
+    user_note: str = "",
+) -> dict[str, Any]:
+    """Resize, thumbnail, hash, and extract searchable visual metadata from a photo."""
+    if not PIL_AVAILABLE:
+        raise RuntimeError("Pillow is not installed. Run: pip install Pillow")
+
+    raw_bytes, _ = parse_data_url(data_url)
+    sha256 = hashlib.sha256(raw_bytes).hexdigest()
+
+    try:
+        img = Image.open(io.BytesIO(raw_bytes))
+        img = ImageOps.exif_transpose(img)
+    except Exception as exc:
+        raise ValueError("Could not decode image file.") from exc
+
+    orig_w, orig_h = img.size
+    if img.mode in ("RGBA", "LA", "P"):
+        bg = Image.new("RGB", img.size, (20, 20, 19))
+        rgba = img.convert("RGBA")
+        bg.paste(rgba, mask=rgba.split()[-1])
+        img = bg
+    else:
+        img = img.convert("RGB")
+
+    # Resized display image (JPEG, well under MongoDB 16 MB doc limit)
+    display_img = img.copy()
+    display_img.thumbnail((MAX_STORED_DIM, MAX_STORED_DIM), Image.Resampling.LANCZOS)
+    disp_buf = io.BytesIO()
+    display_img.save(disp_buf, format="JPEG", quality=82, optimize=True)
+    disp_bytes = disp_buf.getvalue()
+    image_data_url = "data:image/jpeg;base64," + base64.b64encode(disp_bytes).decode("ascii")
+
+    # Lightweight thumbnail for Photo Search gallery
+    thumb_img = img.copy()
+    thumb_img.thumbnail((THUMB_DIM, THUMB_DIM), Image.Resampling.LANCZOS)
+    thumb_buf = io.BytesIO()
+    thumb_img.save(thumb_buf, format="JPEG", quality=76, optimize=True)
+    thumb_bytes = thumb_buf.getvalue()
+    thumb_data_url = "data:image/jpeg;base64," + base64.b64encode(thumb_bytes).decode("ascii")
+
+    # Color, tone, and lighting statistics
+    small = img.copy()
+    small.thumbnail((96, 96), Image.Resampling.BILINEAR)
+    gray = small.convert("L")
+    mean_brightness = float(ImageStat.Stat(gray).mean[0])  # 0..255
+    contrast_std = float(ImageStat.Stat(gray).stddev[0])
+
+    if mean_brightness >= 175:
+        lighting = "bright"
+    elif mean_brightness >= 105:
+        lighting = "balanced"
+    else:
+        lighting = "dark"
+
+    contrast = "high contrast" if contrast_std >= 62 else "soft contrast" if contrast_std < 35 else "medium contrast"
+
+    r_mean, g_mean, b_mean = ImageStat.Stat(small).mean[:3]
+    if r_mean - b_mean > 18:
+        tone = "warm"
+    elif b_mean - r_mean > 18:
+        tone = "cool"
+    else:
+        tone = "neutral"
+
+    # Dominant colors via adaptive quantization
+    quantized = small.quantize(colors=6, method=Image.Quantize.MEDIANCUT)
+    palette = quantized.getpalette() or []
+    color_counts = quantized.getcolors(maxcolors=96 * 96) or []
+    color_counts.sort(reverse=True, key=lambda x: x[0])
+
+    dominant_colors: list[dict[str, str]] = []
+    seen_names: set[str] = set()
+    for _, idx in color_counts:
+        if len(dominant_colors) >= 4:
+            break
+        base = idx * 3
+        if base + 2 >= len(palette):
+            continue
+        rgb = (int(palette[base]), int(palette[base + 1]), int(palette[base + 2]))
+        name = _closest_color_name(rgb)
+        if name in seen_names:
+            continue
+        seen_names.add(name)
+        dominant_colors.append({"name": name, "hex": _rgb_to_hex(rgb)})
+
+    if not dominant_colors:
+        dominant_colors = [{"name": "neutral", "hex": "#808080"}]
+
+    # Orientation & aspect ratio
+    ratio = orig_w / max(orig_h, 1)
+    if ratio >= 1.2:
+        orientation = "landscape"
+    elif ratio <= 0.84:
+        orientation = "portrait"
+    else:
+        orientation = "square"
+
+    # Clean searchable tags
+    clean_name = re.sub(r"[^a-z0-9]+", " ", PathStem(filename).lower()).strip()
+    tags: list[str] = [orientation, lighting, tone, source]
+    for c in dominant_colors:
+        tags.append(c["name"])
+    if contrast == "high contrast":
+        tags.append("high-contrast")
+    if source == "camera":
+        tags.append("snapshot")
+    for word in clean_name.split():
+        if len(word) >= 3 and word not in {"img", "dsc", "pic", "image", "photo", "screenshot"}:
+            tags.append(word)
+    for word in re.findall(r"[a-z0-9]{3,}", user_note.lower()):
+        if word not in {"the", "and", "this", "that", "what", "with", "from", "photo", "image"}:
+            tags.append(word)
+
+    # Deduplicate while preserving order
+    unique_tags: list[str] = []
+    for t in tags:
+        if t not in unique_tags:
+            unique_tags.append(t)
+
+    color_names = [c["name"] for c in dominant_colors[:3]]
+    color_phrase = ", ".join(color_names[:-1]) + f" and {color_names[-1]}" if len(color_names) > 1 else color_names[0]
+    caption = (
+        f"A {lighting}, {tone}-toned {orientation} {source} featuring {color_phrase} tones "
+        f"({orig_w}×{orig_h}, {contrast})."
+    )
+
+    return {
+        "filename": filename[:120] or "photo.jpg",
+        "source": "camera" if source == "camera" else "upload",
+        "mime_type": "image/jpeg",
+        "width": orig_w,
+        "height": orig_h,
+        "file_size": len(disp_bytes),
+        "orientation": orientation,
+        "lighting": lighting,
+        "tone": tone,
+        "contrast": contrast,
+        "brightness": round(mean_brightness, 1),
+        "dominant_colors": dominant_colors,
+        "tags": unique_tags[:24],
+        "caption": caption,
+        "sha256": sha256,
+        "image_data_url": image_data_url,
+        "thumb_data_url": thumb_data_url,
+        "display_b64": base64.b64encode(disp_bytes).decode("ascii"),
+    }
+
+
+def PathStem(filename: str) -> str:
+    base = filename.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+    return base.rsplit(".", 1)[0] if "." in base else base
+
+
+def call_gemini_chat(
+    prompt: str,
+    history: list[dict[str, Any]] | None = None,
+    image_b64: str | None = None,
+    image_mime: str = "image/jpeg",
+    user_name: str | None = None,
+) -> tuple[str | None, str | None]:
+    """Optional free-tier Gemini REST API call when GEMINI_API_KEY is configured."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None, None
+
+    model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash").strip() or "gemini-2.0-flash"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+
+    name_hint = f" The user's name is {user_name}." if user_name else ""
+    system_prompt = (
+        "You are INIX AI Pro, a warm, thoughtful, casual, and helpful conversational assistant "
+        "inspired by Claude. Speak naturally like a smart friend, stay concise, clear, and honest. "
+        "When a photo is attached, describe what you actually see clearly and answer the user's question."
+        + name_hint
+    )
+
+    contents: list[dict[str, Any]] = []
+    for msg in (history or [])[-10:]:
+        role = "user" if msg.get("role") == "user" else "model"
+        text = str(msg.get("content", "")).strip()
+        if text:
+            contents.append({"role": role, "parts": [{"text": text}]})
+
+    current_parts: list[dict[str, Any]] = []
+    if image_b64:
+        current_parts.append({"inline_data": {"mime_type": image_mime, "data": image_b64}})
+    current_parts.append({"text": prompt or "Please describe this photo naturally."})
+    contents.append({"role": "user", "parts": current_parts})
+
+    body = {
+        "system_instruction": {"parts": [{"text": system_prompt}]},
+        "contents": contents,
+        "generationConfig": {"temperature": 0.75, "maxOutputTokens": 600},
+    }
+
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=22) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        candidates = data.get("candidates") or []
+        if not candidates:
+            return None, None
+        parts = candidates[0].get("content", {}).get("parts") or []
+        text = "".join(str(p.get("text", "")) for p in parts).strip()
+        return (text, model) if text else (None, None)
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, KeyError):
+        return None, None

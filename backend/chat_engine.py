@@ -1,0 +1,439 @@
+"""Claude-style casual conversation engine + PyTorch + Vision router for INIX AI Pro."""
+
+from __future__ import annotations
+
+import ast
+import operator
+import random
+import re
+import time
+from datetime import datetime
+from typing import Any
+
+from backend.engine import InixEngine
+from backend.vision import call_gemini_chat
+
+_MATH_OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.Mod: operator.mod,
+    ast.Pow: operator.pow,
+    ast.USub: operator.neg,
+    ast.UAdd: operator.pos,
+}
+
+
+def _safe_eval_math(expr: str) -> float | int | None:
+    """Safely evaluate basic arithmetic expressions without eval()."""
+    cleaned = expr.strip().replace("×", "*").replace("÷", "/").replace("^", "**")
+    if not re.match(r"^[\d\s+\-*/().%]+$", cleaned) or len(cleaned) > 64:
+        return None
+    if not any(ch in cleaned for ch in "+-*/%"):
+        return None
+    try:
+        tree = ast.parse(cleaned, mode="eval")
+        def _eval(node: ast.AST) -> float:
+            if isinstance(node, ast.Expression):
+                return _eval(node.body)
+            if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+                return float(node.value)
+            if isinstance(node, ast.UnaryOp) and type(node.op) in _MATH_OPS:
+                return _MATH_OPS[type(node.op)](_eval(node.operand))
+            if isinstance(node, ast.BinOp) and type(node.op) in _MATH_OPS:
+                right = _eval(node.right)
+                if isinstance(node.op, ast.Pow) and abs(right) > 12:
+                    raise ValueError("Exponent too large")
+                return _MATH_OPS[type(node.op)](_eval(node.left), right)
+            raise ValueError("Unsupported syntax")
+        result = _eval(tree)
+        if abs(result - round(result)) < 1e-9:
+            return int(round(result))
+        return round(result, 4)
+    except Exception:
+        return None
+
+
+_CASUAL_RULES: list[tuple[str, list[str]]] = [
+    (
+        r"\b(fun fact|interesting fact|random fact|fact)\b",
+        [
+            "Fun fact: Honey never spoils — archaeologists have found pots of honey in ancient Egyptian tombs over 3,000 years old that were still perfectly edible.",
+            "Fun fact: Octopuses have three hearts and blue blood! Two hearts pump blood to the gills, and one pumps it to the rest of the body.",
+            "Fun fact: The first computer bug was an actual moth found stuck inside a Harvard Mark II computer relay in 1947.",
+        ],
+    ),
+    (
+        r"\b(riddle|puzzle|brain teaser)\b",
+        [
+            "Here's a quick riddle: I speak without a mouth and hear without ears. I have no body, but I come alive with wind. What am I?",
+            "Try this one: The more you take, the more you leave behind. What am I?",
+        ],
+    ),
+    (
+        r"\b(echo|footstep|footsteps)\b",
+        [
+            "Nice guess! Both **an echo** and **footsteps** are classic riddle answers. Want another one?",
+        ],
+    ),
+    (
+        r"\b(joke|make me laugh|funny)\b",
+        [
+            "Why do programmers prefer dark mode? Because light attracts bugs!",
+            "Why did the AI break up with the calculator? It felt like they didn't have enough chemistry — only functions.",
+            "I told my laptop I needed a break... now it won't stop sending me Kit-Kat ads.",
+        ],
+    ),
+    (
+        r"\b(i am bored|i'm bored|bored|nothing to do)\b",
+        [
+            "Boredom's a great excuse to try something fun. Want a quick riddle, a random fun fact, or we could snap a photo and analyze its colors?",
+            "Been there! We could play a quick 2-question trivia, brainstorm a mini app idea, or tell me what kind of movies/games you're into.",
+        ],
+    ),
+    (
+        r"\b(tired|exhausted|stressed|overwhelmed|anxious|burnout|burnt out)\b",
+        [
+            "That sounds heavy, {first}. Take a slow breath for a second — you don't have to solve everything at once. Want to vent or break down whatever's piling up?",
+            "I hear you. Even a 10-minute break away from screens can reset a lot. What's been draining you most today?",
+        ],
+    ),
+    (
+        r"\b(sad|down|lonely|upset|bad day|not okay|not good)\b",
+        [
+            "Sorry it's been a rough one, {first}. I'm here to listen if you want to talk about it — no rush and no judgment.",
+            "Sending good energy your way. Sometimes just saying what's bothering you out loud helps a little. Want to share what happened?",
+        ],
+    ),
+    (
+        r"\b(happy|excited|awesome|amazing|great day|feeling good|proud|nice day)\b",
+        [
+            "Love to hear that, {first}! What's the good news?",
+            "That's awesome energy! Tell me what made today click.",
+        ],
+    ),
+    (
+        r"\b(hungry|what should i eat|dinner|lunch|breakfast|food|snack|craving|biryani|pizza|dosa|coffee|tea)\b",
+        [
+            "Classic question! If you want comforting and quick, noodles, grilled toast, or curd rice hit fast. If you're going all out, biryani or dosa never misses. What's your vibe — spicy, cheesy, or light?",
+            "Always a good time for good food! Tell me what ingredients you have around (or snap a photo!) and we can figure out something tasty.",
+        ],
+    ),
+    (
+        r"\b(music|song|songs|playlist|listen|singer|artist)\b",
+        [
+            "Music makes everything better. Are you in the mood for chill lo-fi, upbeat pop, classic Tamil/Hindi melodies, or energetic beats?",
+            "Nice! Tell me your current mood and I'll suggest a vibe for your playlist.",
+        ],
+    ),
+    (
+        r"\b(movie|film|series|anime|netflix|watch|show)\b",
+        [
+            "Movie night? Tell me if you want thriller, sci-fi, comedy, or emotional drama — we can narrow down a great pick fast.",
+            "Love a good watch! Are you looking for something short and fun or a deep binge-worthy story?",
+        ],
+    ),
+    (
+        r"\b(study|exam|exams|homework|college|assignment|notes|focus|procrastinat)\b",
+        [
+            "Try the 25-minute sprint (Pomodoro): put the phone face down, pick just ONE tiny sub-topic, finish it, then take a 5-minute break. Want to list what you're studying so we can break it down?",
+            "Studying feels way lighter when you split it into small wins. What subject are you working on right now?",
+        ],
+    ),
+    (
+        r"\b(motivat|give up|can't do this|cant do this|stuck)\b",
+        [
+            "You've already made it further than you give yourself credit for, {first}. Momentum beats perfection — pick one tiny 2-minute step and start there.",
+            "Every big builder gets stuck right before something clicks. Tell me what you're stuck on and let's untangle it together.",
+        ],
+    ),
+    (
+        r"\b(what can you do|help|features|camera|photo search)\b",
+        [
+            "Here's what I can do for you right now:\n\n"
+            "• **Casual conversation** — talk naturally anytime about life, ideas, moods, study, coding, jokes, or quick math.\n"
+            "• **Live Camera** — tap the camera button to snap a photo straight from your phone or laptop.\n"
+            "• **Photo Upload & Analysis** — attach or paste any photo (`Ctrl+V`) to analyze its colors, lighting, tone, orientation, and save it to MongoDB Atlas.\n"
+            "• **Photo Search** — open the **Photos** tab or just ask me *\"find my blue photos\"* or *\"show dark portraits\"*.",
+        ],
+    ),
+    (
+        r"\b(are you claude|like claude|chatgpt|gemini)\b",
+        [
+            "I'm **INIX AI Pro** — inspired by Claude's calm, thoughtful design and casual style, running on your own PyTorch backend + MongoDB Atlas! If you ever add a free `GEMINI_API_KEY` on Render, I can also upgrade to full cloud multimodal vision & open-ended chat.",
+        ],
+    ),
+    (
+        r"\b(good morning|gm)\b",
+        [
+            "Good morning, {first}! Hope you slept well. Any plans for today?",
+            "Morning! Fresh start — grab some water or tea and let's tackle the day.",
+        ],
+    ),
+    (
+        r"\b(good afternoon)\b",
+        [
+            "Good afternoon, {first}! How's the day treating you so far?",
+            "Hey, good afternoon! Taking a quick break or deep in something?",
+        ],
+    ),
+    (
+        r"\b(good evening)\b",
+        [
+            "Good evening, {first}! Winding down or still got some energy left?",
+            "Evening! Always a nice time to relax and chat. How was your day?",
+        ],
+    ),
+    (
+        r"\b(good night|gn|going to sleep|sleepy|bedtime)\b",
+        [
+            "Good night, {first}! Get some solid rest — I'll be here whenever you're back.",
+            "Sleep well! Recharge properly and we can pick up anytime tomorrow.",
+        ],
+    ),
+    (
+        r"\b(how are you|how's it going|how r u|whats up|what's up|wassup)\b",
+        [
+            "Doing great over here — fast, calm, and ready to chat! How about you?",
+            "All smooth on my side! More importantly, how are you feeling today, {first}?",
+        ],
+    ),
+    (
+        r"\b(hi|hello|hey|yo|sup|heya|hai|vanakkam|namaste)\b",
+        [
+            "Hey! Good to see you, {first}. How's your day going?",
+            "Hello {first}! What's on your mind right now — want to chat, brainstorm, or check a photo?",
+            "Hey there! I'm right here. Want to talk casually, snap a photo, or ask me something?",
+        ],
+    ),
+    (
+        r"\b(thank you|thanks|thx|appreciate)\b",
+        [
+            "Anytime, {first}! Always happy to help.",
+            "You're welcome! Let me know whatever comes up next.",
+        ],
+    ),
+    (
+        r"\b(nice|cool|awesome|great|okay|ok|got it|makes sense|haha|lol|lmao|hmm)\b",
+        [
+            "Glad that landed! What should we dive into next?",
+            "For sure 😄 Anything else you're curious about, or want to try the camera & photo search?",
+        ],
+    ),
+    (
+        r"\b(bye|goodbye|see you|cya|later|take care)\b",
+        [
+            "Catch you later, {first}! Come back anytime you want to chat or search your photos.",
+            "Take care! Everything in your chat and photo library stays safely saved in MongoDB Atlas.",
+        ],
+    ),
+]
+
+
+def detect_photo_search_query(message: str) -> str | None:
+    """Detect natural-language photo search requests like 'find my blue photos' or 'show photos of dark'."""
+    low = message.lower().strip()
+    patterns = [
+        # e.g. "find my blue photos", "show dark portrait snapshots"
+        r"(?:find|search|show|list|get|look for)\s+(?:me\s+)?(?:my\s+|all\s+|the\s+)?(.+?)\s+(?:photos?|images?|pics?|pictures?|snapshots?)(?:\s|$|\?|!)",
+        # e.g. "find my photos of blue", "show photos", "list all images"
+        r"(?:find|search|show|list|get|look for)\s+(?:me\s+)?(?:my\s+|all\s+|the\s+)?(?:photos?|images?|pics?|pictures?|snapshots?)(?:\s+(?:of|with|that are|in|matching|tagged))?\s*(.*)$",
+        # e.g. "photos of blue"
+        r"^(?:photos?|images?|pics?)\s+(?:of|with|in|matching)\s+(.+)$",
+    ]
+    for pat in patterns:
+        m = re.search(pat, low)
+        if m:
+            raw_q = m.group(1).strip(" ?!.")
+            raw_q = re.sub(r"\b(please|pls|now|here|saved|uploaded|my|all|the|with|of)\b", " ", raw_q)
+            raw_q = " ".join(raw_q.split())
+            return raw_q
+    return None
+
+
+def generate_conversational_reply(
+    message: str,
+    engine: InixEngine,
+    user_name: str | None = None,
+    history: list[dict[str, Any]] | None = None,
+    photo_doc: dict[str, Any] | None = None,
+    photo_b64: str | None = None,
+    matched_photos: list[dict[str, Any]] | None = None,
+) -> tuple[str, dict[str, Any]]:
+    """Produce a natural, Claude-style reply plus pipeline metadata."""
+    start = time.perf_counter()
+    first = (user_name or "friend").split()[0]
+    cleaned = message.strip()
+    low = cleaned.lower()
+
+    # 1. Optional live Gemini multimodal AI (when GEMINI_API_KEY is configured)
+    gemini_text, gemini_model = call_gemini_chat(
+        prompt=cleaned,
+        history=history,
+        image_b64=photo_b64,
+        image_mime=(photo_doc or {}).get("mime_type", "image/jpeg"),
+        user_name=first,
+    )
+    if gemini_text:
+        latency_ms = round((time.perf_counter() - start) * 1000, 2)
+        return gemini_text, {
+            "mode": f"gemini:{gemini_model}",
+            "tokens": engine.tokenizer.tokenize(cleaned) if engine.tokenizer else [],
+            "prompt_ids": [],
+            "output_ids": [],
+            "decoded_raw": "(cloud multimodal response)",
+            "unknown_tokens": [],
+            "latency_ms": latency_ms,
+            "device": "cloud",
+        }
+
+    # 2. Photo attached -> rich natural local vision reply
+    if photo_doc is not None:
+        colors = ", ".join(f"{c['name']} ({c['hex']})" for c in photo_doc.get("dominant_colors", []))
+        tags = ", ".join(photo_doc.get("tags", [])[:8])
+        note_line = f"\n\nYou asked: *\"{cleaned}\"*" if cleaned else ""
+        reply = (
+            f"Got your photo! I saved it to your MongoDB Atlas library so you can search it anytime.\n\n"
+            f"Here's what I spotted locally:\n"
+            f"• **Look & Mood:** {photo_doc['lighting'].title()} lighting, {photo_doc['tone']} tone, {photo_doc['contrast']}\n"
+            f"• **Frame:** {photo_doc['orientation'].title()} ({photo_doc['width']}×{photo_doc['height']})\n"
+            f"• **Dominant Colors:** {colors}\n"
+            f"• **Search Tags:** `{tags}`"
+            f"{note_line}\n\n"
+            f"Tip: Open the **Photos** tab or ask me *\"find {photo_doc['dominant_colors'][0]['name']} photos\"* anytime! "
+            f"(Add a free `GEMINI_API_KEY` on Render to unlock deep AI object & text recognition.)"
+        )
+        latency_ms = round((time.perf_counter() - start) * 1000, 2)
+        return reply, {
+            "mode": "local_vision",
+            "tokens": engine.tokenizer.tokenize(cleaned) if engine.tokenizer else [],
+            "prompt_ids": [],
+            "output_ids": [],
+            "decoded_raw": photo_doc.get("caption", ""),
+            "unknown_tokens": [],
+            "latency_ms": latency_ms,
+            "device": "cpu",
+        }
+
+    # 3. Natural-language photo search inside chat
+    if matched_photos is not None:
+        query_label = detect_photo_search_query(cleaned) or "all"
+        if not matched_photos:
+            reply = (
+                f"I searched your MongoDB Atlas photo library for **\"{query_label}\"** and didn't find any matches yet.\n\n"
+                f"Try snapping a photo with the **Camera** button or uploading one with the **Photo** button — "
+                f"I'll tag its colors, lighting, and orientation automatically!"
+            )
+        else:
+            lines = [
+                f"I found **{len(matched_photos)} photo{'s' if len(matched_photos) != 1 else ''}** matching **\"{query_label}\"** in your library:"
+            ]
+            for p in matched_photos[:4]:
+                lines.append(f"• **{p['filename']}** — {p['caption']}")
+            if len(matched_photos) > 4:
+                lines.append(f"…and {len(matched_photos) - 4} more in the **Photos** tab.")
+            reply = "\n".join(lines)
+        latency_ms = round((time.perf_counter() - start) * 1000, 2)
+        return reply, {
+            "mode": "photo_search",
+            "tokens": engine.tokenizer.tokenize(cleaned) if engine.tokenizer else [],
+            "prompt_ids": [],
+            "output_ids": [],
+            "decoded_raw": f"matched={len(matched_photos)}",
+            "unknown_tokens": [],
+            "latency_ms": latency_ms,
+            "device": "mongodb_atlas",
+        }
+
+    # 4. Safe arithmetic helper
+    math_match = re.sub(r"^(?:what is|what's|calculate|compute|solve)\s+", "", low).strip(" ?=")
+    math_val = _safe_eval_math(math_match)
+    if math_val is not None:
+        latency_ms = round((time.perf_counter() - start) * 1000, 2)
+        return (
+            f"That comes out to **{math_val}**.",
+            {
+                "mode": "math",
+                "tokens": engine.tokenizer.tokenize(cleaned) if engine.tokenizer else [],
+                "prompt_ids": [],
+                "output_ids": [],
+                "decoded_raw": str(math_val),
+                "unknown_tokens": [],
+                "latency_ms": latency_ms,
+                "device": "cpu",
+            },
+        )
+
+    # 5. Live date & time
+    if re.search(r"\b(what time|current time|time now|what day|today's date|what date)\b", low):
+        now = datetime.now()
+        answer = f"Right now on the server it's **{now.strftime('%A, %B %d, %Y · %I:%M %p')}** (UTC)."
+        latency_ms = round((time.perf_counter() - start) * 1000, 2)
+        return answer, {
+            "mode": "clock",
+            "tokens": engine.tokenizer.tokenize(cleaned) if engine.tokenizer else [],
+            "prompt_ids": [],
+            "output_ids": [],
+            "decoded_raw": now.isoformat(),
+            "unknown_tokens": [],
+            "latency_ms": latency_ms,
+            "device": "cpu",
+        }
+
+    # 6. Check PyTorch Transformer for domain-trained queries with strong vocabulary overlap
+    pt_answer = ""
+    pt_pipeline: dict[str, Any] = {}
+    if engine.ready and engine.tokenizer is not None:
+        tokens = engine.tokenizer.tokenize(cleaned)
+        unknowns = engine.tokenizer.unknown_tokens(cleaned)
+        unk_ratio = (len(unknowns) / max(len(tokens), 1)) if tokens else 1.0
+        # Let PyTorch shine on its trained INIX/AI/PyTorch/FastAPI questions
+        in_domain_hints = (
+            "inix", "pytorch", "fastapi", "uvicorn", "tokenizer", "tokenization",
+            "checkpoint", "vocabulary", "cors", "greedy", "transformer", "neural",
+            "midhun", "santhosh", "muthayammal", "health endpoint", "chat endpoint",
+            "your name", "who built", "who created", "how do you work", "your architecture",
+            "your limitations", "wsl", "html", "css", "javascript", "nlp", "machine learning",
+            "artificial intelligence", "json", "api",
+        )
+        if any(h in low for h in in_domain_hints) and unk_ratio <= 0.45:
+            pt_answer, pt_pipeline = engine.generate_reply(cleaned)
+            pt_pipeline["mode"] = "pytorch_transformer"
+            return pt_answer, pt_pipeline
+
+    # 7. Rich casual conversation rules (Claude-like warmth!)
+    for pattern, responses in _CASUAL_RULES:
+        if re.search(pattern, low):
+            reply = random.choice(responses).format(first=first)
+            latency_ms = round((time.perf_counter() - start) * 1000, 2)
+            return reply, {
+                "mode": "casual_local",
+                "tokens": engine.tokenizer.tokenize(cleaned) if engine.tokenizer else [],
+                "prompt_ids": [],
+                "output_ids": [],
+                "decoded_raw": "(casual response)",
+                "unknown_tokens": engine.tokenizer.unknown_tokens(cleaned) if engine.tokenizer else [],
+                "latency_ms": latency_ms,
+                "device": "cpu",
+            }
+
+    # 8. Thoughtful open-ended casual fallback (keeps conversation natural!)
+    snippet = cleaned[:60] + ("…" if len(cleaned) > 60 else "")
+    fallbacks = [
+        f"Interesting point about *\"{snippet}\"* — tell me a bit more about what you're thinking or what you'd like to do with it!",
+        f"I'm following you, {first}! My built-in local brain is great at casual chat, quick math, INIX/PyTorch questions, and photo analysis/search — want to dig deeper into that topic, or snap a photo to look at together?",
+        f"Good one! I want to make sure I give you the best reply on *\"{snippet}\"* — are you brainstorming, looking for advice, or just chatting casually?",
+    ]
+    reply = random.choice(fallbacks)
+    latency_ms = round((time.perf_counter() - start) * 1000, 2)
+    return reply, {
+        "mode": "casual_fallback",
+        "tokens": engine.tokenizer.tokenize(cleaned) if engine.tokenizer else [],
+        "prompt_ids": [],
+        "output_ids": [],
+        "decoded_raw": "(open-ended fallback)",
+        "unknown_tokens": engine.tokenizer.unknown_tokens(cleaned) if engine.tokenizer else [],
+        "latency_ms": latency_ms,
+        "device": "cpu",
+    }
