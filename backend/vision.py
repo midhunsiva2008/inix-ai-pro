@@ -1,4 +1,4 @@
-"""Local image analysis, resizing, thumbnailing, and optional Gemini Vision for INIX AI Pro."""
+"""Local image analysis, resizing, thumbnailing, and multi-provider Vision/LLM clients for INIX AI Pro."""
 
 from __future__ import annotations
 
@@ -24,7 +24,21 @@ MAX_UPLOAD_BYTES = 8 * 1024 * 1024  # 8 MB raw image input limit
 MAX_STORED_DIM = 960
 THUMB_DIM = 280
 
-# Named palette for human-friendly color search & descriptions.
+LANGUAGE_NAMES: dict[str, str] = {
+    "en-US": "English",
+    "en-IN": "English (India)",
+    "ta-IN": "Tamil (தமிழ்)",
+    "hi-IN": "Hindi (हिन्दी)",
+    "te-IN": "Telugu (తెలుగు)",
+    "ml-IN": "Malayalam (മലയാളം)",
+    "kn-IN": "Kannada (ಕನ್ನಡ)",
+    "es-ES": "Spanish (Español)",
+    "fr-FR": "French (Français)",
+    "de-DE": "German (Deutsch)",
+    "ar-SA": "Arabic (العربية)",
+    "ja-JP": "Japanese (日本語)",
+}
+
 COLOR_PALETTE: list[tuple[str, tuple[int, int, int]]] = [
     ("black", (18, 18, 22)),
     ("charcoal", (54, 57, 63)),
@@ -60,7 +74,6 @@ def _closest_color_name(rgb: tuple[int, int, int]) -> str:
     best_name = "neutral"
     best_dist = float("inf")
     for name, (cr, cg, cb) in COLOR_PALETTE:
-        # Weighted perceptual Euclidean distance
         dist = math.sqrt(2 * (r - cr) ** 2 + 4 * (g - cg) ** 2 + 3 * (b - cb) ** 2)
         if dist < best_dist:
             best_dist = dist
@@ -73,7 +86,6 @@ def _rgb_to_hex(rgb: tuple[int, int, int]) -> str:
 
 
 def parse_data_url(data_url: str) -> tuple[bytes, str]:
-    """Decode a base64 image data URL safely."""
     raw = data_url.strip()
     if raw.startswith("data:"):
         match = re.match(r"^data:(image/[a-zA-Z0-9.+-]+);base64,(.+)$", raw, flags=re.DOTALL)
@@ -101,13 +113,17 @@ def parse_data_url(data_url: str) -> tuple[bytes, str]:
     return image_bytes, ("image/jpeg" if mime_type == "image/jpg" else mime_type)
 
 
+def PathStem(filename: str) -> str:
+    base = filename.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+    return base.rsplit(".", 1)[0] if "." in base else base
+
+
 def analyze_and_prepare_photo(
     data_url: str,
     filename: str = "photo.jpg",
     source: str = "upload",
     user_note: str = "",
 ) -> dict[str, Any]:
-    """Resize, thumbnail, hash, and extract searchable visual metadata from a photo."""
     if not PIL_AVAILABLE:
         raise RuntimeError("Pillow is not installed. Run: pip install Pillow")
 
@@ -122,14 +138,13 @@ def analyze_and_prepare_photo(
 
     orig_w, orig_h = img.size
     if img.mode in ("RGBA", "LA", "P"):
-        bg = Image.new("RGB", img.size, (20, 20, 19))
+        bg = Image.new("RGB", img.size, (20, 20, 20))
         rgba = img.convert("RGBA")
         bg.paste(rgba, mask=rgba.split()[-1])
         img = bg
     else:
         img = img.convert("RGB")
 
-    # Resized display image (JPEG, well under MongoDB 16 MB doc limit)
     display_img = img.copy()
     display_img.thumbnail((MAX_STORED_DIM, MAX_STORED_DIM), Image.Resampling.LANCZOS)
     disp_buf = io.BytesIO()
@@ -137,7 +152,6 @@ def analyze_and_prepare_photo(
     disp_bytes = disp_buf.getvalue()
     image_data_url = "data:image/jpeg;base64," + base64.b64encode(disp_bytes).decode("ascii")
 
-    # Lightweight thumbnail for Photo Search gallery
     thumb_img = img.copy()
     thumb_img.thumbnail((THUMB_DIM, THUMB_DIM), Image.Resampling.LANCZOS)
     thumb_buf = io.BytesIO()
@@ -145,11 +159,10 @@ def analyze_and_prepare_photo(
     thumb_bytes = thumb_buf.getvalue()
     thumb_data_url = "data:image/jpeg;base64," + base64.b64encode(thumb_bytes).decode("ascii")
 
-    # Color, tone, and lighting statistics
     small = img.copy()
     small.thumbnail((96, 96), Image.Resampling.BILINEAR)
     gray = small.convert("L")
-    mean_brightness = float(ImageStat.Stat(gray).mean[0])  # 0..255
+    mean_brightness = float(ImageStat.Stat(gray).mean[0])
     contrast_std = float(ImageStat.Stat(gray).stddev[0])
 
     if mean_brightness >= 175:
@@ -160,16 +173,9 @@ def analyze_and_prepare_photo(
         lighting = "dark"
 
     contrast = "high contrast" if contrast_std >= 62 else "soft contrast" if contrast_std < 35 else "medium contrast"
+    r_mean, _, b_mean = ImageStat.Stat(small).mean[:3]
+    tone = "warm" if r_mean - b_mean > 18 else "cool" if b_mean - r_mean > 18 else "neutral"
 
-    r_mean, g_mean, b_mean = ImageStat.Stat(small).mean[:3]
-    if r_mean - b_mean > 18:
-        tone = "warm"
-    elif b_mean - r_mean > 18:
-        tone = "cool"
-    else:
-        tone = "neutral"
-
-    # Dominant colors via adaptive quantization
     quantized = small.quantize(colors=6, method=Image.Quantize.MEDIANCUT)
     palette = quantized.getpalette() or []
     color_counts = quantized.getcolors(maxcolors=96 * 96) or []
@@ -193,24 +199,20 @@ def analyze_and_prepare_photo(
     if not dominant_colors:
         dominant_colors = [{"name": "neutral", "hex": "#808080"}]
 
-    # Orientation & aspect ratio
     ratio = orig_w / max(orig_h, 1)
-    if ratio >= 1.2:
-        orientation = "landscape"
-    elif ratio <= 0.84:
-        orientation = "portrait"
-    else:
-        orientation = "square"
+    orientation = "landscape" if ratio >= 1.2 else "portrait" if ratio <= 0.84 else "square"
 
-    # Clean searchable tags
+    valid_source = source if source in {"camera", "upload", "generated"} else "upload"
     clean_name = re.sub(r"[^a-z0-9]+", " ", PathStem(filename).lower()).strip()
-    tags: list[str] = [orientation, lighting, tone, source]
+    tags: list[str] = [orientation, lighting, tone, valid_source]
     for c in dominant_colors:
         tags.append(c["name"])
     if contrast == "high contrast":
         tags.append("high-contrast")
-    if source == "camera":
+    if valid_source == "camera":
         tags.append("snapshot")
+    if valid_source == "generated":
+        tags.append("ai-art")
     for word in clean_name.split():
         if len(word) >= 3 and word not in {"img", "dsc", "pic", "image", "photo", "screenshot"}:
             tags.append(word)
@@ -218,7 +220,6 @@ def analyze_and_prepare_photo(
         if word not in {"the", "and", "this", "that", "what", "with", "from", "photo", "image"}:
             tags.append(word)
 
-    # Deduplicate while preserving order
     unique_tags: list[str] = []
     for t in tags:
         if t not in unique_tags:
@@ -227,13 +228,13 @@ def analyze_and_prepare_photo(
     color_names = [c["name"] for c in dominant_colors[:3]]
     color_phrase = ", ".join(color_names[:-1]) + f" and {color_names[-1]}" if len(color_names) > 1 else color_names[0]
     caption = (
-        f"A {lighting}, {tone}-toned {orientation} {source} featuring {color_phrase} tones "
+        f"A {lighting}, {tone}-toned {orientation} {valid_source} featuring {color_phrase} tones "
         f"({orig_w}×{orig_h}, {contrast})."
     )
 
     return {
         "filename": filename[:120] or "photo.jpg",
-        "source": "camera" if source == "camera" else "upload",
+        "source": valid_source,
         "mime_type": "image/jpeg",
         "width": orig_w,
         "height": orig_h,
@@ -253,9 +254,21 @@ def analyze_and_prepare_photo(
     }
 
 
-def PathStem(filename: str) -> str:
-    base = filename.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
-    return base.rsplit(".", 1)[0] if "." in base else base
+def _build_system_prompt(user_name: str | None = None, language: str = "en-US") -> str:
+    lang_label = LANGUAGE_NAMES.get(language, language or "English")
+    name_hint = f" The user's name is {user_name}." if user_name else ""
+    lang_instruction = (
+        f" Reply naturally in {lang_label} (unless the user explicitly writes in another language, in which case match their language)."
+        if language and not language.startswith("en")
+        else " If the user writes in another language (Tamil, Hindi, Tanglish, Spanish, etc.), reply naturally in that same language."
+    )
+    return (
+        "You are INIX AI, a warm, intelligent, helpful conversational assistant like ChatGPT, Gemini, and Claude. "
+        "Explain ideas clearly, answer everyday questions naturally, help with coding/study/writing, "
+        "and when a photo is attached, explain clearly what is in the photo and answer any question about it."
+        + name_hint
+        + lang_instruction
+    )
 
 
 def call_gemini_chat(
@@ -264,22 +277,14 @@ def call_gemini_chat(
     image_b64: str | None = None,
     image_mime: str = "image/jpeg",
     user_name: str | None = None,
+    language: str = "en-US",
 ) -> tuple[str | None, str | None]:
-    """Optional free-tier Gemini REST API call when GEMINI_API_KEY is configured."""
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         return None, None
 
     model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash").strip() or "gemini-2.0-flash"
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-
-    name_hint = f" The user's name is {user_name}." if user_name else ""
-    system_prompt = (
-        "You are INIX AI Pro, a warm, thoughtful, casual, and helpful conversational assistant "
-        "inspired by Claude. Speak naturally like a smart friend, stay concise, clear, and honest. "
-        "When a photo is attached, describe what you actually see clearly and answer the user's question."
-        + name_hint
-    )
 
     contents: list[dict[str, Any]] = []
     for msg in (history or [])[-10:]:
@@ -291,15 +296,14 @@ def call_gemini_chat(
     current_parts: list[dict[str, Any]] = []
     if image_b64:
         current_parts.append({"inline_data": {"mime_type": image_mime, "data": image_b64}})
-    current_parts.append({"text": prompt or "Please describe this photo naturally."})
+    current_parts.append({"text": prompt or "Explain this photo clearly in detail."})
     contents.append({"role": "user", "parts": current_parts})
 
     body = {
-        "system_instruction": {"parts": [{"text": system_prompt}]},
+        "system_instruction": {"parts": [{"text": _build_system_prompt(user_name, language)}]},
         "contents": contents,
-        "generationConfig": {"temperature": 0.75, "maxOutputTokens": 600},
+        "generationConfig": {"temperature": 0.75, "maxOutputTokens": 700},
     }
-
     req = urllib.request.Request(
         url,
         data=json.dumps(body).encode("utf-8"),
@@ -307,13 +311,144 @@ def call_gemini_chat(
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=22) as resp:
+        with urllib.request.urlopen(req, timeout=25) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         candidates = data.get("candidates") or []
         if not candidates:
             return None, None
         parts = candidates[0].get("content", {}).get("parts") or []
         text = "".join(str(p.get("text", "")) for p in parts).strip()
-        return (text, model) if text else (None, None)
+        return (text, f"gemini:{model}") if text else (None, None)
     except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, KeyError):
         return None, None
+
+
+def call_groq_chat(
+    prompt: str,
+    history: list[dict[str, Any]] | None = None,
+    image_b64: str | None = None,
+    image_mime: str = "image/jpeg",
+    user_name: str | None = None,
+    language: str = "en-US",
+) -> tuple[str | None, str | None]:
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    if not api_key:
+        return None, None
+
+    model = (
+        os.getenv("GROQ_VISION_MODEL", "llama-3.2-11b-vision-preview")
+        if image_b64
+        else os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+    )
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": _build_system_prompt(user_name, language)}
+    ]
+    for msg in (history or [])[-10:]:
+        role = "user" if msg.get("role") == "user" else "assistant"
+        text = str(msg.get("content", "")).strip()
+        if text:
+            messages.append({"role": role, "content": text})
+
+    if image_b64:
+        messages.append(
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt or "Explain this photo clearly."},
+                    {"type": "image_url", "image_url": {"url": f"data:{image_mime};base64,{image_b64}"}},
+                ],
+            }
+        )
+    else:
+        messages.append({"role": "user", "content": prompt})
+
+    req = urllib.request.Request(
+        "https://api.groq.com/openai/v1/chat/completions",
+        data=json.dumps({"model": model, "messages": messages, "temperature": 0.7, "max_tokens": 700}).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        text = str(data["choices"][0]["message"]["content"]).strip()
+        return (text, f"groq:{model}") if text else (None, None)
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, KeyError, IndexError):
+        return None, None
+
+
+def call_free_pollinations_chat(
+    prompt: str,
+    history: list[dict[str, Any]] | None = None,
+    image_b64: str | None = None,
+    image_mime: str = "image/jpeg",
+    user_name: str | None = None,
+    language: str = "en-US",
+) -> tuple[str | None, str | None]:
+    """100% free, zero-API-key OpenAI-compatible LLM (supports multilingual chat + optional vision)."""
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": _build_system_prompt(user_name, language)}
+    ]
+    for msg in (history or [])[-8:]:
+        role = "user" if msg.get("role") == "user" else "assistant"
+        text = str(msg.get("content", "")).strip()
+        if text:
+            messages.append({"role": role, "content": text})
+
+    if image_b64:
+        # Attempt multimodal message with compressed base64 image
+        messages.append(
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt or "Explain what is in this photo clearly."},
+                    {"type": "image_url", "image_url": {"url": f"data:{image_mime};base64,{image_b64}"}},
+                ],
+            }
+        )
+    else:
+        messages.append({"role": "user", "content": prompt})
+
+    body = {"model": "openai", "messages": messages, "temperature": 0.7}
+    for attempt in range(2):
+        req = urllib.request.Request(
+            "https://text.pollinations.ai/openai",
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json", "User-Agent": "INIX-AI-Pro/2.0"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=28) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            text = str(data["choices"][0]["message"]["content"]).strip()
+            if text and len(text) >= 2:
+                return text, "pollinations:free-llm"
+        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, KeyError, IndexError):
+            if attempt == 0:
+                import time
+
+                time.sleep(1.2)
+    return None, None
+
+
+def call_best_llm(
+    prompt: str,
+    history: list[dict[str, Any]] | None = None,
+    image_b64: str | None = None,
+    image_mime: str = "image/jpeg",
+    user_name: str | None = None,
+    language: str = "en-US",
+) -> tuple[str | None, str | None]:
+    """Try Gemini -> Groq -> Free Pollinations LLM in order."""
+    for fn in (call_gemini_chat, call_groq_chat, call_free_pollinations_chat):
+        text, provider = fn(
+            prompt=prompt,
+            history=history,
+            image_b64=image_b64,
+            image_mime=image_mime,
+            user_name=user_name,
+            language=language,
+        )
+        if text:
+            return text, provider
+    return None, None

@@ -1366,6 +1366,48 @@ button,
   z-index: 28;
 }
 
+.lang-pill {
+  height: 38px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+  max-width: 96px;
+}
+
+.modal-textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text);
+  font-size: 0.94rem;
+  font-family: inherit;
+  resize: vertical;
+  outline: none;
+}
+
+.modal-textarea:focus {
+  border-color: var(--text);
+}
+
+.gen-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gen-row .modal-input {
+  flex: 1;
+}
+
 .install-banner-actions {
   display: flex;
   align-items: center;

@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Any
 
 from backend.engine import InixEngine
-from backend.vision import call_gemini_chat
+from backend.vision import call_best_llm
 
 _MATH_OPS = {
     ast.Add: operator.add,
@@ -260,70 +260,49 @@ def generate_conversational_reply(
     photo_doc: dict[str, Any] | None = None,
     photo_b64: str | None = None,
     matched_photos: list[dict[str, Any]] | None = None,
+    language: str = "en-US",
+    generated_photo: dict[str, Any] | None = None,
+    generated_provider: str | None = None,
 ) -> tuple[str, dict[str, Any]]:
-    """Produce a natural, Claude-style reply plus pipeline metadata."""
+    """Produce a natural ChatGPT/Gemini/Claude-style reply in any language + pipeline metadata."""
     start = time.perf_counter()
     first = (user_name or "friend").split()[0]
     cleaned = message.strip()
     low = cleaned.lower()
 
-    # 1. Optional live Gemini multimodal AI (when GEMINI_API_KEY is configured)
-    gemini_text, gemini_model = call_gemini_chat(
-        prompt=cleaned,
-        history=history,
-        image_b64=photo_b64,
-        image_mime=(photo_doc or {}).get("mime_type", "image/jpeg"),
-        user_name=first,
-    )
-    if gemini_text:
-        latency_ms = round((time.perf_counter() - start) * 1000, 2)
-        return gemini_text, {
-            "mode": f"gemini:{gemini_model}",
-            "tokens": engine.tokenizer.tokenize(cleaned) if engine.tokenizer else [],
-            "prompt_ids": [],
-            "output_ids": [],
-            "decoded_raw": "(cloud multimodal response)",
-            "unknown_tokens": [],
-            "latency_ms": latency_ms,
-            "device": "cloud",
-        }
-
-    # 2. Photo attached -> rich natural local vision reply
-    if photo_doc is not None:
-        colors = ", ".join(f"{c['name']} ({c['hex']})" for c in photo_doc.get("dominant_colors", []))
-        tags = ", ".join(photo_doc.get("tags", [])[:8])
-        note_line = f"\n\nYou asked: *\"{cleaned}\"*" if cleaned else ""
-        reply = (
-            f"Got your photo! I saved it to your MongoDB Atlas library so you can search it anytime.\n\n"
-            f"Here's what I spotted locally:\n"
-            f"• **Look & Mood:** {photo_doc['lighting'].title()} lighting, {photo_doc['tone']} tone, {photo_doc['contrast']}\n"
-            f"• **Frame:** {photo_doc['orientation'].title()} ({photo_doc['width']}×{photo_doc['height']})\n"
-            f"• **Dominant Colors:** {colors}\n"
-            f"• **Search Tags:** `{tags}`"
-            f"{note_line}\n\n"
-            f"Tip: Open the **Photos** tab or ask me *\"find {photo_doc['dominant_colors'][0]['name']} photos\"* anytime! "
-            f"(Add a free `GEMINI_API_KEY` on Render to unlock deep AI object & text recognition.)"
-        )
+    # 0. AI-generated photo response
+    if generated_photo is not None:
+        colors = ", ".join(c["name"] for c in generated_photo.get("dominant_colors", [])[:3])
+        if generated_provider == "pollinations":
+            reply = (
+                f"Here is your generated photo for **\"{generated_photo.get('prompt', cleaned)}\"**!\n\n"
+                f"I also saved it to your **MongoDB Atlas** library (`{generated_photo['width']}×{generated_photo['height']}`, "
+                f"tones: {colors}). Tap the image to view full size or download it."
+            )
+        else:
+            reply = (
+                f"I created a minimalist fallback poster for **\"{generated_photo.get('prompt', cleaned)}\"** "
+                f"because the remote free image server was temporarily busy. Try again in a moment for a full AI photo!"
+            )
         latency_ms = round((time.perf_counter() - start) * 1000, 2)
         return reply, {
-            "mode": "local_vision",
+            "mode": f"image_gen:{generated_provider or 'unknown'}",
             "tokens": engine.tokenizer.tokenize(cleaned) if engine.tokenizer else [],
             "prompt_ids": [],
             "output_ids": [],
-            "decoded_raw": photo_doc.get("caption", ""),
+            "decoded_raw": generated_photo.get("filename", ""),
             "unknown_tokens": [],
             "latency_ms": latency_ms,
-            "device": "cpu",
+            "device": "cloud" if generated_provider == "pollinations" else "cpu",
         }
 
-    # 3. Natural-language photo search inside chat
+    # 1. Natural-language photo search inside chat (fast Atlas lookup)
     if matched_photos is not None:
         query_label = detect_photo_search_query(cleaned) or "all"
         if not matched_photos:
             reply = (
                 f"I searched your MongoDB Atlas photo library for **\"{query_label}\"** and didn't find any matches yet.\n\n"
-                f"Try snapping a photo with the **Camera** button or uploading one with the **Photo** button — "
-                f"I'll tag its colors, lighting, and orientation automatically!"
+                f"Try asking me *\"generate a photo of {query_label}\"* or snap/upload one with the Camera!"
             )
         else:
             lines = [
@@ -332,7 +311,7 @@ def generate_conversational_reply(
             for p in matched_photos[:4]:
                 lines.append(f"• **{p['filename']}** — {p['caption']}")
             if len(matched_photos) > 4:
-                lines.append(f"…and {len(matched_photos) - 4} more in the **Photos** tab.")
+                lines.append(f"…and {len(matched_photos) - 4} more inside **Images**.")
             reply = "\n".join(lines)
         latency_ms = round((time.perf_counter() - start) * 1000, 2)
         return reply, {
@@ -346,10 +325,10 @@ def generate_conversational_reply(
             "device": "mongodb_atlas",
         }
 
-    # 4. Safe arithmetic helper
+    # 2. Safe arithmetic (instant exact answer)
     math_match = re.sub(r"^(?:what is|what's|calculate|compute|solve)\s+", "", low).strip(" ?=")
-    math_val = _safe_eval_math(math_match)
-    if math_val is not None:
+    if not photo_doc and _safe_eval_math(math_match) is not None and language.startswith("en"):
+        math_val = _safe_eval_math(math_match)
         latency_ms = round((time.perf_counter() - start) * 1000, 2)
         return (
             f"That comes out to **{math_val}**.",
@@ -364,6 +343,66 @@ def generate_conversational_reply(
                 "device": "cpu",
             },
         )
+
+    # 3. Direct PyTorch Transformer check for INIX-specific questions in English
+    if not photo_doc and language.startswith("en") and engine.ready and engine.tokenizer is not None:
+        inix_exact = ("inix", "midhun", "santhosh", "muthayammal", "health endpoint", "chat endpoint", "your name", "who built you", "who created you")
+        tokens = engine.tokenizer.tokenize(cleaned)
+        unknowns = engine.tokenizer.unknown_tokens(cleaned)
+        unk_ratio = (len(unknowns) / max(len(tokens), 1)) if tokens else 1.0
+        if any(h in low for h in inix_exact) and unk_ratio <= 0.45:
+            pt_answer, pt_pipeline = engine.generate_reply(cleaned)
+            pt_pipeline["mode"] = "pytorch_transformer"
+            return pt_answer, pt_pipeline
+
+    # 4. Real Cloud LLM chain (Gemini -> Groq -> Free Pollinations LLM, supports ALL languages + Vision!)
+    llm_prompt = cleaned or ("Please explain clearly what is in this photo." if photo_doc else "")
+    llm_text, llm_provider = call_best_llm(
+        prompt=llm_prompt,
+        history=history,
+        image_b64=photo_b64,
+        image_mime=(photo_doc or {}).get("mime_type", "image/jpeg"),
+        user_name=first,
+        language=language,
+    )
+    if llm_text:
+        latency_ms = round((time.perf_counter() - start) * 1000, 2)
+        return llm_text, {
+            "mode": llm_provider or "cloud_llm",
+            "tokens": engine.tokenizer.tokenize(cleaned) if engine.tokenizer else [],
+            "prompt_ids": [],
+            "output_ids": [],
+            "decoded_raw": "(cloud AI response)",
+            "unknown_tokens": [],
+            "latency_ms": latency_ms,
+            "device": "cloud",
+        }
+
+    # 5. Photo attached local fallback (always works offline)
+    if photo_doc is not None:
+        colors = ", ".join(f"{c['name']} ({c['hex']})" for c in photo_doc.get("dominant_colors", []))
+        tags = ", ".join(photo_doc.get("tags", [])[:8])
+        note_line = f"\n\nYou asked: *\"{cleaned}\"*" if cleaned else ""
+        reply = (
+            f"Got your photo! I saved it to your MongoDB Atlas library.\n\n"
+            f"• **Mood & Lighting:** {photo_doc['lighting'].title()} lighting, {photo_doc['tone']} tone, {photo_doc['contrast']}\n"
+            f"• **Frame:** {photo_doc['orientation'].title()} ({photo_doc['width']}×{photo_doc['height']})\n"
+            f"• **Dominant Colors:** {colors}\n"
+            f"• **Search Tags:** `{tags}`"
+            f"{note_line}\n\n"
+            f"Tip: Add a free `GEMINI_API_KEY` on Render for ultra-detailed object & text reading."
+        )
+        latency_ms = round((time.perf_counter() - start) * 1000, 2)
+        return reply, {
+            "mode": "local_vision",
+            "tokens": engine.tokenizer.tokenize(cleaned) if engine.tokenizer else [],
+            "prompt_ids": [],
+            "output_ids": [],
+            "decoded_raw": photo_doc.get("caption", ""),
+            "unknown_tokens": [],
+            "latency_ms": latency_ms,
+            "device": "cpu",
+        }
 
     # 5. Live date & time
     if re.search(r"\b(what time|current time|time now|what day|today's date|what date)\b", low):
@@ -401,6 +440,33 @@ def generate_conversational_reply(
             pt_answer, pt_pipeline = engine.generate_reply(cleaned)
             pt_pipeline["mode"] = "pytorch_transformer"
             return pt_answer, pt_pipeline
+
+    # 6. Native localized fallback when non-English is selected & cloud AI is temporarily busy
+    if language and not language.startswith("en"):
+        localized = {
+            "ta-IN": f"வணக்கம் {first}! இப்போது நான் தமிழில் தயாராக இருக்கிறேன். என்ன பேசலாம் அல்லது என்ன புகைப்படம் உருவாக்கலாம்?",
+            "hi-IN": f"नमस्ते {first}! मैं अभी हिन्दी में मदद करने के लिए तैयार हूँ। बताइए, क्या बात करें या कौन सी फोटो बनाएँ?",
+            "te-IN": f"నమస్కారం {first}! నేను తెలుగులో సహాయం చేయడానికి సిద్ధంగా ఉన్నాను. ఏమి మాట్లాడుకుందాం?",
+            "ml-IN": f"നമസ്കാരം {first}! മലയാളത്തിൽ സംസാരിക്കാൻ ഞാൻ തയ്യാറാണ്. എന്ത് സഹായം വേണം?",
+            "kn-IN": f"ನಮಸ್ಕಾರ {first}! ಕನ್ನಡದಲ್ಲಿ ಸಹಾಯ ಮಾಡಲು ನಾನು ಸಿದ್ಧವಾಗಿದ್ದೇನೆ. ಏನು ಮಾತನಾಡೋಣ?",
+            "es-ES": f"¡Hola {first}! Estoy listo para conversar en español o crear una foto. ¿De qué hablamos?",
+            "fr-FR": f"Bonjour {first} ! Je suis prêt à discuter en français ou à créer une photo. Que puis-je faire pour toi ?",
+            "de-DE": f"Hallo {first}! Ich bin bereit, auf Deutsch zu chatten oder ein Foto zu erstellen. Wobei kann ich helfen?",
+            "ar-SA": f"مرحباً {first}! أنا جاهز للدردشة بالعربية أو إنشاء صورة. كيف يمكنني مساعدتك؟",
+            "ja-JP": f"こんにちは {first}！日本語でお話ししたり、写真を作成したりできます。今日は何をしましょうか？",
+        }
+        if language in localized:
+            latency_ms = round((time.perf_counter() - start) * 1000, 2)
+            return localized[language], {
+                "mode": f"local_lang:{language}",
+                "tokens": engine.tokenizer.tokenize(cleaned) if engine.tokenizer else [],
+                "prompt_ids": [],
+                "output_ids": [],
+                "decoded_raw": f"lang={language}",
+                "unknown_tokens": [],
+                "latency_ms": latency_ms,
+                "device": "cpu",
+            }
 
     # 7. Rich casual conversation rules (Claude-like warmth!)
     for pattern, responses in _CASUAL_RULES:

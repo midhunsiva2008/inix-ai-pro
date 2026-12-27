@@ -471,7 +471,7 @@ class MongoAtlasDB:
     ) -> list[dict[str, Any]]:
         db = self._db_ready()
         query: dict[str, Any] = {"user_id": user_id}
-        if source in {"camera", "upload"}:
+        if source in {"camera", "upload", "generated"}:
             query["source"] = source
 
         q = (search or "").strip()

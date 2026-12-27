@@ -37,7 +37,17 @@
   const welcomeView = document.getElementById("welcomeView");
   const messagesEl = document.getElementById("messages");
 
+  const quickGenBtn = document.getElementById("quickGenBtn");
   const quickPhotoBtn = document.getElementById("quickPhotoBtn");
+  const languageSelect = document.getElementById("languageSelect");
+  const genModal = document.getElementById("genModal");
+  const closeGenBtn = document.getElementById("closeGenBtn");
+  const cancelGenBtn = document.getElementById("cancelGenBtn");
+  const genForm = document.getElementById("genForm");
+  const genPromptInput = document.getElementById("genPromptInput");
+  const genSizeSelect = document.getElementById("genSizeSelect");
+  const submitGenBtn = document.getElementById("submitGenBtn");
+  const downloadPhotoBtn = document.getElementById("downloadPhotoBtn");
   const quickCameraBtn = document.getElementById("quickCameraBtn");
   const quickWriteBtn = document.getElementById("quickWriteBtn");
 
@@ -314,6 +324,17 @@
     reader.readAsDataURL(file);
   }
 
+  // Selected language (controls Mic, TTS voice, and AI reply language)
+  let currentLang = localStorage.getItem("inix_lang") || "en-US";
+  if (languageSelect) {
+    languageSelect.value = currentLang;
+    languageSelect.addEventListener("change", () => {
+      currentLang = languageSelect.value;
+      localStorage.setItem("inix_lang", currentLang);
+      showToast(`Language: ${languageSelect.options[languageSelect.selectedIndex]?.text || currentLang}`);
+    });
+  }
+
   // --- Voice Input (Live Web Speech API) ---
   let voiceBaseText = "";
   function toggleVoiceInput() {
@@ -326,7 +347,7 @@
       return;
     }
     recognition = new SR();
-    recognition.lang = navigator.language || "en-US";
+    recognition.lang = currentLang || navigator.language || "en-US";
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.maxAlternatives = 1;
@@ -383,7 +404,14 @@
     const clean = String(text || "").replace(/[*_`#]/g, "").trim();
     if (!clean) return;
     const utter = new SpeechSynthesisUtterance(clean);
+    utter.lang = currentLang || "en-US";
     utter.rate = 1.0;
+    const voices = window.speechSynthesis.getVoices() || [];
+    const prefix = utter.lang.split("-")[0].toLowerCase();
+    const match =
+      voices.find((v) => v.lang.toLowerCase() === utter.lang.toLowerCase()) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
+    if (match) utter.voice = match;
     utter.onend = () => {
       btn.dataset.speaking = "0";
       btn.textContent = "Speak";
@@ -820,7 +848,7 @@
     const typing = appendTypingIndicator();
 
     try {
-      const body = { message };
+      const body = { message, language: currentLang };
       if (activeConversation) body.conversation_id = activeConversation.id;
       if (att) {
         if (att.photoId) body.photo_id = att.photoId;
@@ -920,6 +948,38 @@
     setDrawerOpen(false);
     exploreModal.hidden = false;
   });
+
+  if (quickGenBtn) {
+    quickGenBtn.addEventListener("click", () => {
+      genModal.hidden = false;
+      setTimeout(() => genPromptInput.focus(), 50);
+    });
+  }
+  if (closeGenBtn) closeGenBtn.addEventListener("click", () => (genModal.hidden = true));
+  if (cancelGenBtn) cancelGenBtn.addEventListener("click", () => (genModal.hidden = true));
+  if (genModal) genModal.addEventListener("click", (e) => { if (e.target === genModal) genModal.hidden = true; });
+  if (genForm) {
+    genForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const prompt = genPromptInput.value.trim();
+      if (!prompt) return;
+      genModal.hidden = true;
+      genPromptInput.value = "";
+      sendMessage(`Generate a photo of ${prompt}`);
+    });
+  }
+  if (downloadPhotoBtn) {
+    downloadPhotoBtn.addEventListener("click", () => {
+      if (!lightboxPhoto) return;
+      const src = lightboxPhoto.image_data_url || lightboxPhoto.thumb_data_url;
+      if (!src) return;
+      const a = document.createElement("a");
+      a.href = src;
+      a.download = lightboxPhoto.filename || "inix-photo.jpg";
+      a.click();
+      showToast("Downloading photo");
+    });
+  }
 
   quickPhotoBtn.addEventListener("click", openPhotosModal);
   quickCameraBtn.addEventListener("click", openCameraModal);

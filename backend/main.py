@@ -45,7 +45,8 @@ from backend.database import (
 )
 from backend.developer_api import build_developer_router
 from backend.engine import InixEngine
-from backend.vision import analyze_and_prepare_photo
+from backend.image_gen import detect_image_gen_prompt, generate_ai_image
+from backend.vision import LANGUAGE_NAMES, analyze_and_prepare_photo
 
 FRONTEND_DIR = ROOT_DIR / "frontend"
 MAX_MESSAGE_LENGTH = 2000
@@ -126,6 +127,11 @@ class PhotoUploadRequest(BaseModel):
     note: str = Field(default="", max_length=300)
 
 
+class PhotoGenerateRequest(BaseModel):
+    prompt: str = Field(..., min_length=2, max_length=500)
+    size: str = Field(default="768x768", max_length=16)
+
+
 class ChatRequest(BaseModel):
     message: str = Field(default="", max_length=MAX_MESSAGE_LENGTH)
     conversation_id: str | None = Field(default=None, max_length=64)
@@ -133,6 +139,7 @@ class ChatRequest(BaseModel):
     image_filename: str = Field(default="photo.jpg", max_length=120)
     image_source: str = Field(default="upload", max_length=16)
     photo_id: str | None = Field(default=None, max_length=64)
+    language: str = Field(default="en-US", max_length=16)
 
 
 def _auto_title(message: str, has_photo: bool = False) -> str:
@@ -207,7 +214,9 @@ def health() -> dict[str, Any]:
         "status": "healthy" if engine.ready else "unhealthy",
         "model_loaded": engine.ready,
         "model": engine.model_name,
-        "vision_cloud_enabled": bool(os.getenv("GEMINI_API_KEY", "").strip()),
+        "vision_cloud_enabled": bool(os.getenv("GEMINI_API_KEY", "").strip() or os.getenv("GROQ_API_KEY", "").strip()),
+        "image_gen_enabled": True,
+        "languages": LANGUAGE_NAMES,
         "metadata": engine.metadata,
         "database": db.status(),
         "error": engine.load_error,
@@ -435,6 +444,29 @@ def get_photo_detail(
     return {"photo": photo}
 
 
+@app.post("/api/images/generate", status_code=201)
+def generate_image_endpoint(
+    payload: PhotoGenerateRequest,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    try:
+        meta, provider = generate_ai_image(payload.prompt, size=payload.size)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    try:
+        saved = db.save_photo(current_user["id"], meta)
+    except DatabaseUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    return {
+        "photo": {**saved, "image_data_url": meta["image_data_url"], "prompt": meta.get("prompt", payload.prompt)},
+        "provider": provider,
+    }
+
+
 @app.delete("/api/photos/{photo_id}")
 def delete_photo(
     photo_id: str,
@@ -466,6 +498,9 @@ def persistent_chat(
     photo_saved: dict[str, Any] | None = None
     photo_b64: str | None = None
     matched_photos: list[dict[str, Any]] | None = None
+    generated_photo: dict[str, Any] | None = None
+    generated_provider: str | None = None
+    language = (payload.language or "en-US").strip()[:16]
 
     try:
         # Resolve conversation
@@ -509,15 +544,22 @@ def persistent_chat(
                 photo_b64 = full_url.split(",", 1)[1]
             photo_saved = existing
 
-        # Case C: natural-language photo search inside chat
+        # Case C: natural-language AI photo generation or photo search inside chat
         else:
-            search_q = detect_photo_search_query(message)
-            if search_q is not None:
-                found = db.list_photos(uid, search=search_q, limit=12)
-                matched_photos = [_compact_photo_ref(p) for p in found]
+            gen_prompt = detect_image_gen_prompt(message)
+            if gen_prompt is not None:
+                meta, generated_provider = generate_ai_image(gen_prompt, size="768x768")
+                saved_gen = db.save_photo(uid, meta, conversation_id=conv["id"])
+                generated_photo = {**saved_gen, "prompt": gen_prompt}
+                matched_photos = [_compact_photo_ref(saved_gen)]
+            else:
+                search_q = detect_photo_search_query(message)
+                if search_q is not None:
+                    found = db.list_photos(uid, search=search_q, limit=12)
+                    matched_photos = [_compact_photo_ref(p) for p in found]
 
         user_photo_ref = _compact_photo_ref(photo_saved) if photo_saved else None
-        display_user_text = message or ("📸 Look at this photo" if user_photo_ref else "")
+        display_user_text = message or ("Explain this photo" if user_photo_ref else "")
 
         user_msg = db.add_message(
             conv["id"],
@@ -534,7 +576,10 @@ def persistent_chat(
             history=history,
             photo_doc=photo_saved,
             photo_b64=photo_b64,
-            matched_photos=matched_photos,
+            matched_photos=matched_photos if generated_photo is None else None,
+            language=language,
+            generated_photo=generated_photo,
+            generated_provider=generated_provider,
         )
 
         assistant_msg = db.add_message(

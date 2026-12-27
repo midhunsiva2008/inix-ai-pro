@@ -19,6 +19,7 @@ from backend.auth import RateLimiter, hash_session_token
 from backend.chat_engine import generate_conversational_reply
 from backend.database import DatabaseUnavailableError, MongoAtlasDB
 from backend.engine import InixEngine
+from backend.image_gen import generate_ai_image
 from backend.vision import analyze_and_prepare_photo
 
 PUBLIC_MODELS: list[dict[str, Any]] = [
@@ -48,6 +49,15 @@ PUBLIC_MODELS: list[dict[str, Any]] = [
         "display_name": "INIX PyTorch CPU",
         "description": "Direct access to the custom 198K-parameter causal Transformer trained with PyTorch.",
         "capabilities": ["chat", "embeddings", "streaming"],
+    },
+    {
+        "id": "inix-image-1",
+        "object": "model",
+        "created": 1766700000,
+        "owned_by": "inix-ai",
+        "display_name": "INIX Image 1",
+        "description": "Free AI photo & artwork generation from text prompts (OpenAI /v1/images/generations).",
+        "capabilities": ["image_generation"],
     },
 ]
 MODEL_IDS = {m["id"] for m in PUBLIC_MODELS}
@@ -443,6 +453,60 @@ def build_developer_router(db: MongoAtlasDB, engine: InixEngine, get_current_use
             "data": data,
             "model": "inix-pytorch-cpu",
             "usage": {"prompt_tokens": prompt_tokens, "total_tokens": prompt_tokens},
+        }
+
+    @router.post("/v1/images/generations", tags=["OpenAI-Compatible API"])
+    async def openai_images_generations(
+        request: Request,
+        key: str | None = Query(default=None),
+    ) -> Any:
+        try:
+            key_info, user = _auth_api_key(request, key)
+        except HTTPException as exc:
+            return _openai_error(exc.status_code, str(exc.detail), "authentication_error", "invalid_api_key")
+
+        try:
+            body = await request.json()
+        except Exception:
+            return _openai_error(400, "Invalid JSON body.")
+
+        prompt = str(body.get("prompt", "")).strip()
+        if not prompt:
+            return _openai_error(400, "'prompt' is required.")
+        size = str(body.get("size", "768x768"))
+
+        start = time.perf_counter()
+        try:
+            meta, provider = generate_ai_image(prompt, size=size)
+            saved = db.save_photo(user["id"], meta)
+        except Exception as exc:
+            return _openai_error(500, f"Image generation failed: {type(exc).__name__}")
+
+        latency_ms = (time.perf_counter() - start) * 1000
+        try:
+            db.record_api_usage(
+                key_id=key_info["id"],
+                user_id=user["id"],
+                endpoint="/v1/images/generations",
+                model="inix-image-1",
+                prompt_tokens=_estimate_tokens(prompt),
+                completion_tokens=0,
+                latency_ms=latency_ms,
+            )
+        except Exception:
+            pass
+
+        return {
+            "created": int(time.time()),
+            "provider": provider,
+            "data": [
+                {
+                    "b64_json": meta["display_b64"],
+                    "revised_prompt": prompt,
+                    "photo_id": saved["id"],
+                    "mime_type": "image/jpeg",
+                }
+            ],
         }
 
     # ===== Gemini-Compatible API (/v1beta) =====
