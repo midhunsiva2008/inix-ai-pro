@@ -46,7 +46,7 @@ from backend.database import (
 from backend.developer_api import build_developer_router
 from backend.engine import InixEngine
 from backend.image_gen import detect_image_gen_prompt, generate_ai_image
-from backend.vision import LANGUAGE_NAMES, analyze_and_prepare_photo
+from backend.vision import LANGUAGE_NAMES, analyze_and_prepare_photo, probe_ai_providers
 
 FRONTEND_DIR = ROOT_DIR / "frontend"
 MAX_MESSAGE_LENGTH = 2000
@@ -206,6 +206,12 @@ def root(request: Request) -> Any:
 @app.get("/developers")
 def developers_redirect() -> RedirectResponse:
     return RedirectResponse(url="/app/developers.html")
+
+
+@app.get("/health/ai")
+def health_ai() -> dict[str, Any]:
+    """Safe diagnostic check showing which AI providers are reachable from this server."""
+    return probe_ai_providers()
 
 
 @app.get("/health")

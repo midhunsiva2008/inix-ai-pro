@@ -9,7 +9,9 @@ import json
 import math
 import os
 import re
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Any
 
@@ -385,7 +387,7 @@ def call_free_pollinations_chat(
     user_name: str | None = None,
     language: str = "en-US",
 ) -> tuple[str | None, str | None]:
-    """100% free, zero-API-key OpenAI-compatible LLM (supports multilingual chat + optional vision)."""
+    """100% free, zero-API-key LLM (POST /openai -> GET fallback)."""
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": _build_system_prompt(user_name, language)}
     ]
@@ -396,7 +398,6 @@ def call_free_pollinations_chat(
             messages.append({"role": role, "content": text})
 
     if image_b64:
-        # Attempt multimodal message with compressed base64 image
         messages.append(
             {
                 "role": "user",
@@ -409,26 +410,162 @@ def call_free_pollinations_chat(
     else:
         messages.append({"role": "user", "content": prompt})
 
-    body = {"model": "openai", "messages": messages, "temperature": 0.7}
+    body = {"model": "openai", "messages": messages, "temperature": 0.6}
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": "Mozilla/5.0 (compatible; INIX-AI-Pro/2.0)",
+    }
     for attempt in range(2):
         req = urllib.request.Request(
             "https://text.pollinations.ai/openai",
             data=json.dumps(body).encode("utf-8"),
-            headers={"Content-Type": "application/json", "User-Agent": "INIX-AI-Pro/2.0"},
+            headers=headers,
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=28) as resp:
+            with urllib.request.urlopen(req, timeout=22) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             text = str(data["choices"][0]["message"]["content"]).strip()
-            if text and len(text) >= 2:
-                return text, "pollinations:free-llm"
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, KeyError, IndexError):
+            if text and len(text) >= 1:
+                return text, "pollinations:openai"
+        except Exception:
             if attempt == 0:
-                import time
+                time.sleep(0.8)
 
-                time.sleep(1.2)
+    # Lightweight GET fallback for text-only questions (frequently bypasses POST limits)
+    if not image_b64 and prompt.strip():
+        lang_label = LANGUAGE_NAMES.get(language, "English")
+        full_q = (
+            f"Answer directly and concisely in {lang_label}: {prompt}"
+            if language and not language.startswith("en")
+            else f"Answer directly and concisely: {prompt}"
+        )
+        encoded = urllib.parse.quote(full_q[:500], safe="")
+        try:
+            req = urllib.request.Request(
+                f"https://text.pollinations.ai/{encoded}",
+                headers={"User-Agent": "Mozilla/5.0 (compatible; INIX-AI-Pro/2.0)"},
+                method="GET",
+            )
+            with urllib.request.urlopen(req, timeout=18) as resp:
+                text = resp.read().decode("utf-8", errors="ignore").strip()
+            if text and "rate limit" not in text.lower() and "429" not in text[:20] and not text.startswith("<!"):
+                return text, "pollinations:get"
+        except Exception:
+            pass
+
     return None, None
+
+
+def call_wikipedia_answer(prompt: str, language: str = "en-US") -> tuple[str | None, str | None]:
+    """Direct factual answer lookup via Wikipedia REST API (works reliably on Render, zero key)."""
+    q = re.sub(
+        r"^(?:what is|what's|whats|who is|who was|where is|when was|tell me about|explain|define|meaning of)\s+(?:a|an|the)?\s*",
+        "",
+        prompt.strip(),
+        flags=re.IGNORECASE,
+    ).strip(" ?!.")
+    if len(q) < 2 or len(q) > 100:
+        return None, None
+
+    lang_code = (language.split("-")[0].lower() if language else "en") or "en"
+    if lang_code not in {"en", "ta", "hi", "te", "ml", "kn", "es", "fr", "de", "ar", "ja"}:
+        lang_code = "en"
+
+    try:
+        search_url = (
+            f"https://{lang_code}.wikipedia.org/w/api.php"
+            f"?action=opensearch&search={urllib.parse.quote(q)}&limit=1&namespace=0&format=json"
+        )
+        req = urllib.request.Request(search_url, headers={"User-Agent": "INIX-AI-Pro/2.0 (educational)"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        titles = data[1] if isinstance(data, list) and len(data) > 1 else []
+        if not titles and lang_code != "en":
+            search_url = (
+                f"https://en.wikipedia.org/w/api.php"
+                f"?action=opensearch&search={urllib.parse.quote(q)}&limit=1&namespace=0&format=json"
+            )
+            req = urllib.request.Request(search_url, headers={"User-Agent": "INIX-AI-Pro/2.0 (educational)"})
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            titles = data[1] if isinstance(data, list) and len(data) > 1 else []
+            lang_code = "en"
+
+        if not titles:
+            return None, None
+
+        title = titles[0]
+        sum_url = f"https://{lang_code}.wikipedia.org/api/rest_v1/page/summary/{urllib.parse.quote(title.replace(' ', '_'))}"
+        req = urllib.request.Request(sum_url, headers={"User-Agent": "INIX-AI-Pro/2.0 (educational)"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            summary = json.loads(resp.read().decode("utf-8"))
+        extract = str(summary.get("extract", "")).strip()
+        if extract:
+            # Keep it crisp (first 2-3 sentences)
+            sentences = re.split(r"(?<=[.!?])\s+", extract)
+            short = " ".join(sentences[:3]).strip()
+            return short, f"wikipedia:{lang_code}"
+    except Exception:
+        pass
+    return None, None
+
+
+def call_duckduckgo_instant(prompt: str) -> tuple[str | None, str | None]:
+    """Fallback instant factual answer via DuckDuckGo Instant Answer JSON API."""
+    try:
+        url = f"https://api.duckduckgo.com/?q={urllib.parse.quote(prompt.strip())}&format=json&no_html=1&skip_disambig=1"
+        req = urllib.request.Request(url, headers={"User-Agent": "INIX-AI-Pro/2.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        for field in ("Answer", "AbstractText", "Definition"):
+            val = str(data.get(field, "")).strip()
+            if val:
+                return val, "duckduckgo:instant"
+    except Exception:
+        pass
+    return None, None
+
+
+def probe_ai_providers() -> dict[str, Any]:
+    """Safe diagnostic check of reachable AI providers (never reveals keys)."""
+    result: dict[str, Any] = {
+        "gemini_key_set": bool(os.getenv("GEMINI_API_KEY", "").strip()),
+        "groq_key_set": bool(os.getenv("GROQ_API_KEY", "").strip()),
+    }
+    # Test Pollinations POST
+    try:
+        req = urllib.request.Request(
+            "https://text.pollinations.ai/openai",
+            data=json.dumps({"model": "openai", "messages": [{"role": "user", "content": "Say OK"}]}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0 (compatible; INIX-AI-Pro/2.0)"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            result["pollinations_post"] = f"HTTP {resp.status}"
+    except urllib.error.HTTPError as exc:
+        result["pollinations_post"] = f"HTTP {exc.code}"
+    except Exception as exc:
+        result["pollinations_post"] = type(exc).__name__
+
+    # Test Pollinations GET
+    try:
+        req = urllib.request.Request(
+            "https://text.pollinations.ai/Say%20OK",
+            headers={"User-Agent": "Mozilla/5.0 (compatible; INIX-AI-Pro/2.0)"},
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            result["pollinations_get"] = f"HTTP {resp.status}: {resp.read().decode('utf-8', 'ignore').strip()[:30]}"
+    except urllib.error.HTTPError as exc:
+        result["pollinations_get"] = f"HTTP {exc.code}"
+    except Exception as exc:
+        result["pollinations_get"] = type(exc).__name__
+
+    # Test Wikipedia
+    wiki_text, wiki_mode = call_wikipedia_answer("France", "en-US")
+    result["wikipedia"] = f"OK ({wiki_mode})" if wiki_text else "FAIL"
+    return result
 
 
 def call_best_llm(

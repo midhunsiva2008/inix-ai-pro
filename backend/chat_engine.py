@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Any
 
 from backend.engine import InixEngine
-from backend.vision import call_best_llm
+from backend.vision import call_best_llm, call_duckduckgo_instant, call_wikipedia_answer
 
 _MATH_OPS = {
     ast.Add: operator.add,
@@ -344,6 +344,48 @@ def generate_conversational_reply(
             },
         )
 
+    # 2b. Instant direct personal answers (user's own name, identity, memory from chat!)
+    if not photo_doc:
+        if re.search(r"\b(what is my name|what's my name|whats my name|who am i|tell me my name|do you know my name)\b", low):
+            answer = (
+                f"Your name is **{user_name}**!"
+                if user_name
+                else "You haven't told me your name yet — what should I call you?"
+            )
+            if language == "ta-IN" and user_name:
+                answer = f"உங்கள் பெயர் **{user_name}**!"
+            elif language == "hi-IN" and user_name:
+                answer = f"आपका नाम **{user_name}** है!"
+            latency_ms = round((time.perf_counter() - start) * 1000, 2)
+            return answer, {
+                "mode": "user_profile",
+                "tokens": engine.tokenizer.tokenize(cleaned) if engine.tokenizer else [],
+                "prompt_ids": [],
+                "output_ids": [],
+                "decoded_raw": str(user_name or ""),
+                "unknown_tokens": [],
+                "latency_ms": latency_ms,
+                "device": "mongodb_atlas",
+            }
+        # Also answer "what is your name" / "who are you" directly
+        if re.search(r"\b(what is your name|what's your name|whats your name|who are you)\b", low):
+            answer = "My name is **INIX AI**. I'm your personal AI assistant!"
+            if language == "ta-IN":
+                answer = "என் பெயர் **INIX AI**. நான் உங்கள் தனிப்பட்ட AI உதவியாளர்!"
+            elif language == "hi-IN":
+                answer = "मेरा नाम **INIX AI** है। मैं आपका पर्सनल AI असिस्टेंट हूँ!"
+            latency_ms = round((time.perf_counter() - start) * 1000, 2)
+            return answer, {
+                "mode": "identity",
+                "tokens": engine.tokenizer.tokenize(cleaned) if engine.tokenizer else [],
+                "prompt_ids": [],
+                "output_ids": [],
+                "decoded_raw": answer,
+                "unknown_tokens": [],
+                "latency_ms": latency_ms,
+                "device": "cpu",
+            }
+
     # 3. Direct PyTorch Transformer check for INIX-specific questions in English
     if not photo_doc and language.startswith("en") and engine.ready and engine.tokenizer is not None:
         inix_exact = ("inix", "midhun", "santhosh", "muthayammal", "health endpoint", "chat endpoint", "your name", "who built you", "who created you")
@@ -441,33 +483,6 @@ def generate_conversational_reply(
             pt_pipeline["mode"] = "pytorch_transformer"
             return pt_answer, pt_pipeline
 
-    # 6. Native localized fallback when non-English is selected & cloud AI is temporarily busy
-    if language and not language.startswith("en"):
-        localized = {
-            "ta-IN": f"வணக்கம் {first}! இப்போது நான் தமிழில் தயாராக இருக்கிறேன். என்ன பேசலாம் அல்லது என்ன புகைப்படம் உருவாக்கலாம்?",
-            "hi-IN": f"नमस्ते {first}! मैं अभी हिन्दी में मदद करने के लिए तैयार हूँ। बताइए, क्या बात करें या कौन सी फोटो बनाएँ?",
-            "te-IN": f"నమస్కారం {first}! నేను తెలుగులో సహాయం చేయడానికి సిద్ధంగా ఉన్నాను. ఏమి మాట్లాడుకుందాం?",
-            "ml-IN": f"നമസ്കാരം {first}! മലയാളത്തിൽ സംസാരിക്കാൻ ഞാൻ തയ്യാറാണ്. എന്ത് സഹായം വേണം?",
-            "kn-IN": f"ನಮಸ್ಕಾರ {first}! ಕನ್ನಡದಲ್ಲಿ ಸಹಾಯ ಮಾಡಲು ನಾನು ಸಿದ್ಧವಾಗಿದ್ದೇನೆ. ಏನು ಮಾತನಾಡೋಣ?",
-            "es-ES": f"¡Hola {first}! Estoy listo para conversar en español o crear una foto. ¿De qué hablamos?",
-            "fr-FR": f"Bonjour {first} ! Je suis prêt à discuter en français ou à créer une photo. Que puis-je faire pour toi ?",
-            "de-DE": f"Hallo {first}! Ich bin bereit, auf Deutsch zu chatten oder ein Foto zu erstellen. Wobei kann ich helfen?",
-            "ar-SA": f"مرحباً {first}! أنا جاهز للدردشة بالعربية أو إنشاء صورة. كيف يمكنني مساعدتك؟",
-            "ja-JP": f"こんにちは {first}！日本語でお話ししたり、写真を作成したりできます。今日は何をしましょうか？",
-        }
-        if language in localized:
-            latency_ms = round((time.perf_counter() - start) * 1000, 2)
-            return localized[language], {
-                "mode": f"local_lang:{language}",
-                "tokens": engine.tokenizer.tokenize(cleaned) if engine.tokenizer else [],
-                "prompt_ids": [],
-                "output_ids": [],
-                "decoded_raw": f"lang={language}",
-                "unknown_tokens": [],
-                "latency_ms": latency_ms,
-                "device": "cpu",
-            }
-
     # 7. Rich casual conversation rules (Claude-like warmth!)
     for pattern, responses in _CASUAL_RULES:
         if re.search(pattern, low):
@@ -484,21 +499,68 @@ def generate_conversational_reply(
                 "device": "cpu",
             }
 
-    # 8. Thoughtful open-ended casual fallback (keeps conversation natural!)
-    snippet = cleaned[:60] + ("…" if len(cleaned) > 60 else "")
-    fallbacks = [
-        f"Interesting point about *\"{snippet}\"* — tell me a bit more about what you're thinking or what you'd like to do with it!",
-        f"I'm following you, {first}! My built-in local brain is great at casual chat, quick math, INIX/PyTorch questions, and photo analysis/search — want to dig deeper into that topic, or snap a photo to look at together?",
-        f"Good one! I want to make sure I give you the best reply on *\"{snippet}\"* — are you brainstorming, looking for advice, or just chatting casually?",
-    ]
-    reply = random.choice(fallbacks)
+    # 8. Real factual lookup (Wikipedia + DuckDuckGo Instant Answer) before ANY fallback!
+    if not photo_doc:
+        providers = (
+            ("wiki", lambda: call_wikipedia_answer(cleaned, language=language)),
+            ("ddg", lambda: call_duckduckgo_instant(cleaned)),
+        )
+        if not language or language.startswith("en"):
+            providers = (providers[1], providers[0])
+        for name, fn in providers:
+            ans_text, ans_mode = fn()
+            if ans_text:
+                latency_ms = round((time.perf_counter() - start) * 1000, 2)
+                return ans_text, {
+                    "mode": ans_mode or name,
+                    "tokens": engine.tokenizer.tokenize(cleaned) if engine.tokenizer else [],
+                    "prompt_ids": [],
+                    "output_ids": [],
+                    "decoded_raw": f"({name} answer)",
+                    "unknown_tokens": [],
+                    "latency_ms": latency_ms,
+                    "device": "cloud",
+                }
+
+    # 8b. Native localized fallback when non-English is selected & no cloud/wiki answer succeeded
+    if language and not language.startswith("en"):
+        localized = {
+            "ta-IN": f"வணக்கம் {first}! இப்போது **\"{cleaned[:60]}\"** க்கான நேரடி பதில் சர்வர் தற்காலிகமாக கிடைக்கவில்லை. தயவுசெய்து மீண்டும் முயற்சிக்கவும்!",
+            "hi-IN": f"नमस्ते {first}! अभी **\"{cleaned[:60]}\"** के लिए लाइव AI सर्वर अस्थायी रूप से उपलब्ध नहीं है। कृपया थोड़ी देर में फिर प्रयास करें!",
+            "te-IN": f"నమస్కారం {first}! **\"{cleaned[:60]}\"** కోసం లైవ్ AI సర్వర్ తాత్కాలికంగా అందుబాటులో లేదు. దయచేసి మళ్ళీ ప్రయత్నించండి!",
+            "ml-IN": f"നമസ്കാരം {first}! **\"{cleaned[:60]}\"** എന്നതിനുള്ള ലൈവ് AI സെർവർ താൽക്കാലികമായി ലഭ്യമല്ല. ദയവായി വീണ്ടും ശ്രമിക്കുക!",
+            "kn-IN": f"ನಮಸ್ಕಾರ {first}! **\"{cleaned[:60]}\"** ಗಾಗಿ ಲೈವ್ AI ಸರ್ವರ್ ತಾತ್ಕಾಲಿಕವಾಗಿ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ!",
+            "es-ES": f"No pude conectar con el servidor de IA en vivo para **\"{cleaned[:60]}\"** ahora mismo. ¡Inténtalo de nuevo en un momento!",
+            "fr-FR": f"Je n'ai pas pu joindre le serveur IA en direct pour **\"{cleaned[:60]}\"** pour le moment. Réessayez dans un instant !",
+            "de-DE": f"Ich konnte den Live-KI-Server für **\"{cleaned[:60]}\"** gerade nicht erreichen. Bitte versuche es gleich noch einmal!",
+            "ar-SA": f"تعذر الوصول إلى خادم الذكاء الاصطناعي المباشر للإجابة عن **\"{cleaned[:60]}\"** الآن. يرجى المحاولة مرة أخرى بعد قليل!",
+            "ja-JP": f"現在 **\"{cleaned[:60]}\"** に対するライブAIサーバーに接続できません。少し待ってからもう一度お試しください！",
+        }
+        if language in localized:
+            latency_ms = round((time.perf_counter() - start) * 1000, 2)
+            return localized[language], {
+                "mode": f"local_lang:{language}",
+                "tokens": engine.tokenizer.tokenize(cleaned) if engine.tokenizer else [],
+                "prompt_ids": [],
+                "output_ids": [],
+                "decoded_raw": f"lang={language}",
+                "unknown_tokens": [],
+                "latency_ms": latency_ms,
+                "device": "cpu",
+            }
+
+    # 9. Clean, honest direct fallback (no annoying generic "brainstorming?" replies!)
+    reply = (
+        f"I couldn't reach the live AI server for **\"{cleaned[:80]}\"** right now. "
+        f"Please try sending it again in a second — or add a free `GEMINI_API_KEY` in Render Environment for instant, uninterrupted answers."
+    )
     latency_ms = round((time.perf_counter() - start) * 1000, 2)
     return reply, {
-        "mode": "casual_fallback",
+        "mode": "unavailable_retry",
         "tokens": engine.tokenizer.tokenize(cleaned) if engine.tokenizer else [],
         "prompt_ids": [],
         "output_ids": [],
-        "decoded_raw": "(open-ended fallback)",
+        "decoded_raw": "(providers temporarily unreachable)",
         "unknown_tokens": engine.tokenizer.unknown_tokens(cleaned) if engine.tokenizer else [],
         "latency_ms": latency_ms,
         "device": "cpu",
