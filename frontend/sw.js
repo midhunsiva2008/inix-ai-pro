@@ -1,12 +1,12 @@
 /* INIX AI Pro - Lightweight PWA Service Worker (App Shell Cache) */
-const CACHE_NAME = "inix-ai-pro-v6";
+const CACHE_NAME = "inix-ai-pro-v7";
 const APP_SHELL = [
   "./",
   "./login.html",
-  "./manifest.json?v=6",
-  "./css/style.css?v=6",
+  "./manifest.json?v=7",
+  "./css/style.css?v=7",
   "./css/auth.css?v=6",
-  "./js/app.js?v=6",
+  "./js/app.js?v=7",
   "./js/auth.js?v=6",
   "./icon-192.png",
   "./icon-512.png",

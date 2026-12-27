@@ -231,9 +231,6 @@
   }
 
   function updateSendIcon() {
-    const hasPayload = messageInput.value.trim().length > 0 || Boolean(pendingAttachment);
-    sendIconWave.hidden = hasPayload;
-    sendIconArrow.hidden = !hasPayload;
     sendBtn.disabled = isSending;
   }
 
@@ -317,7 +314,8 @@
     reader.readAsDataURL(file);
   }
 
-  // --- Voice Input (Web Speech API) ---
+  // --- Voice Input (Live Web Speech API) ---
+  let voiceBaseText = "";
   function toggleVoiceInput() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
@@ -328,28 +326,75 @@
       return;
     }
     recognition = new SR();
-    recognition.lang = "en-US";
-    recognition.interimResults = false;
+    recognition.lang = navigator.language || "en-US";
+    recognition.interimResults = true;
+    recognition.continuous = false;
     recognition.maxAlternatives = 1;
+    voiceBaseText = messageInput.value.trim();
+
     recognition.onstart = () => {
       isListening = true;
       micBtn.classList.add("listening");
-      showToast("Listening...");
+      messageInput.placeholder = "Listening... speak now";
+      showToast("Listening — tap mic to stop");
     };
     recognition.onresult = (ev) => {
-      const spoken = ev.results?.[0]?.[0]?.transcript || "";
-      if (spoken) {
-        messageInput.value = (messageInput.value ? `${messageInput.value} ` : "") + spoken;
-        autoResize();
-        updateSendIcon();
+      let finalText = "";
+      let interimText = "";
+      for (let i = 0; i < ev.results.length; i += 1) {
+        const chunk = ev.results[i][0]?.transcript || "";
+        if (ev.results[i].isFinal) finalText += chunk;
+        else interimText += chunk;
+      }
+      const spoken = (finalText + interimText).trim();
+      messageInput.value = voiceBaseText ? `${voiceBaseText} ${spoken}` : spoken;
+      autoResize();
+      updateSendIcon();
+    };
+    recognition.onerror = (ev) => {
+      if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+        showToast("Allow microphone permission in browser");
+      } else if (ev.error !== "aborted") {
+        showToast("Could not hear audio — try again");
       }
     };
-    recognition.onerror = () => showToast("Could not capture audio");
     recognition.onend = () => {
       isListening = false;
       micBtn.classList.remove("listening");
+      messageInput.placeholder = "Message Inix...";
+      messageInput.focus();
     };
     recognition.start();
+  }
+
+  // --- Read Aloud (Text-to-Speech) ---
+  function speakReply(text, btn) {
+    if (!("speechSynthesis" in window)) {
+      return showToast("Read aloud not supported here");
+    }
+    if (window.speechSynthesis.speaking) {
+      window.speechSynthesis.cancel();
+      if (btn.dataset.speaking === "1") {
+        btn.dataset.speaking = "0";
+        btn.textContent = "Speak";
+        return;
+      }
+    }
+    const clean = String(text || "").replace(/[*_`#]/g, "").trim();
+    if (!clean) return;
+    const utter = new SpeechSynthesisUtterance(clean);
+    utter.rate = 1.0;
+    utter.onend = () => {
+      btn.dataset.speaking = "0";
+      btn.textContent = "Speak";
+    };
+    utter.onerror = () => {
+      btn.dataset.speaking = "0";
+      btn.textContent = "Speak";
+    };
+    btn.dataset.speaking = "1";
+    btn.textContent = "Stop";
+    window.speechSynthesis.speak(utter);
   }
 
   // --- Live Camera ---
@@ -661,6 +706,12 @@
           showToast("Copied");
         });
         acts.appendChild(copy);
+        const speak = document.createElement("button");
+        speak.type = "button";
+        speak.className = "msg-action-btn";
+        speak.textContent = "Speak";
+        speak.addEventListener("click", () => speakReply(msg.content, speak));
+        acts.appendChild(speak);
         if (options.onRegenerate) {
           const retry = document.createElement("button");
           retry.type = "button";
@@ -874,16 +925,18 @@
   quickCameraBtn.addEventListener("click", openCameraModal);
   quickWriteBtn.addEventListener("click", () => messageInput.focus());
 
-  // '+' Popover
-  plusBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    plusPopover.hidden = !plusPopover.hidden;
-  });
-  document.addEventListener("click", (e) => {
-    if (!plusPopover.hidden && !plusPopover.contains(e.target) && e.target !== plusBtn) {
-      plusPopover.hidden = true;
-    }
-  });
+  // '+' Popover (optional, hidden cleanly if not in DOM)
+  if (plusBtn) {
+    plusBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      plusPopover.hidden = !plusPopover.hidden;
+    });
+    document.addEventListener("click", (e) => {
+      if (!plusPopover.hidden && !plusPopover.contains(e.target) && e.target !== plusBtn) {
+        plusPopover.hidden = true;
+      }
+    });
+  }
   popCameraBtn.addEventListener("click", openCameraModal);
   popUploadBtn.addEventListener("click", () => {
     plusPopover.hidden = true;
@@ -947,6 +1000,7 @@
   });
   chatForm.addEventListener("submit", (e) => {
     e.preventDefault();
+    if (isListening && recognition) recognition.stop();
     if (messageInput.value.trim() || pendingAttachment) {
       sendMessage(messageInput.value);
     } else {

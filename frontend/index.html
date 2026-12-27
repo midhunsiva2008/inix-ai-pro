@@ -10,10 +10,10 @@
   <meta name="apple-mobile-web-app-title" content="INIX AI" />
   <meta name="format-detection" content="telephone=no" />
   <title>INIX AI</title>
-  <link rel="manifest" href="manifest.json?v=6" />
+  <link rel="manifest" href="manifest.json?v=7" />
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="stylesheet" href="css/style.css?v=6" />
+  <link rel="stylesheet" href="css/style.css?v=7" />
 </head>
 <body>
   <div class="app-shell">
@@ -240,7 +240,7 @@
           </button>
         </div>
 
-        <form class="composer-pill" id="chatForm" autocomplete="off">
+        <form class="composer-pill dark-floating" id="chatForm" autocomplete="off">
           <input
             type="file"
             id="photoFileInput"
@@ -257,14 +257,15 @@
 
           <button
             type="button"
-            class="pill-icon-btn"
-            id="plusBtn"
-            title="Add photo, camera, or tools"
-            aria-label="Add photo or open camera"
+            class="pill-mic-btn"
+            id="micBtn"
+            title="Tap to speak"
+            aria-label="Speak message with microphone"
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+              <path d="M5 10a7 7 0 0 0 14 0"></path>
+              <line x1="12" y1="17" x2="12" y2="21"></line>
             </svg>
           </button>
 
@@ -272,24 +273,10 @@
             id="messageInput"
             class="pill-input"
             rows="1"
-            placeholder="Ask INIX AI"
+            placeholder="Message Inix..."
             maxlength="2000"
-            aria-label="Ask INIX AI"
+            aria-label="Message Inix"
           ></textarea>
-
-          <button
-            type="button"
-            class="pill-icon-btn"
-            id="micBtn"
-            title="Voice input"
-            aria-label="Voice input"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="9" y="2" width="6" height="12" rx="3"></rect>
-              <path d="M5 10a7 7 0 0 0 14 0"></path>
-              <line x1="12" y1="17" x2="12" y2="21"></line>
-            </svg>
-          </button>
 
           <button
             class="pill-send-btn"
@@ -298,16 +285,9 @@
             aria-label="Send message"
             title="Send message"
           >
-            <svg id="sendIconWave" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-              <line x1="5" y1="10" x2="5" y2="14"></line>
-              <line x1="9" y1="7" x2="9" y2="17"></line>
-              <line x1="13" y1="4" x2="13" y2="20"></line>
-              <line x1="17" y1="8" x2="17" y2="16"></line>
-              <line x1="21" y1="11" x2="21" y2="13"></line>
-            </svg>
-            <svg id="sendIconArrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" hidden aria-hidden="true">
+            <svg id="sendIconArrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="12" y1="19" x2="12" y2="5"></line>
-              <polyline points="5 12 12 5 19 12"></polyline>
+              <polyline points="6 11 12 5 18 11"></polyline>
             </svg>
           </button>
         </form>
@@ -515,6 +495,6 @@
 
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
-  <script src="js/app.js?v=6"></script>
+  <script src="js/app.js?v=7"></script>
 </body>
 </html>
