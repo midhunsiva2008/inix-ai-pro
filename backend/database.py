@@ -187,6 +187,10 @@ class MongoAtlasDB:
                 db.messages.create_index([("user_id", ASCENDING)])
                 db.photos.create_index([("user_id", ASCENDING), ("created_at", DESCENDING)])
                 db.photos.create_index([("user_id", ASCENDING), ("tags", ASCENDING)])
+                db.api_keys.create_index([("key_hash", ASCENDING)], unique=True)
+                db.api_keys.create_index([("user_id", ASCENDING), ("created_at", DESCENDING)])
+                db.api_usage.create_index([("user_id", ASCENDING), ("created_at", DESCENDING)])
+                db.api_usage.create_index([("created_at", ASCENDING)], expireAfterSeconds=2592000)
 
                 self._client = client
                 self._db = db
@@ -515,3 +519,132 @@ class MongoAtlasDB:
             return False
         res = db.photos.delete_one({"_id": oid, "user_id": user_id})
         return res.deleted_count > 0
+
+    # --- Developer API Keys & Usage ---
+
+    def create_api_key(
+        self, user_id: str, name: str, key_hash: str, prefix: str
+    ) -> dict[str, Any]:
+        db = self._db_ready()
+        now = _utc_now()
+        clean_name = " ".join(name.strip().split())[:60] or "Default Key"
+        doc = {
+            "user_id": user_id,
+            "name": clean_name,
+            "key_hash": key_hash,
+            "prefix": prefix,
+            "requests_count": 0,
+            "tokens_count": 0,
+            "revoked": False,
+            "last_used_at": None,
+            "created_at": now,
+        }
+        res = db.api_keys.insert_one(doc)
+        return {
+            "id": str(res.inserted_id),
+            "name": clean_name,
+            "prefix": prefix,
+            "requests_count": 0,
+            "tokens_count": 0,
+            "revoked": False,
+            "last_used_at": None,
+            "created_at": _iso(now),
+        }
+
+    def list_api_keys(self, user_id: str) -> list[dict[str, Any]]:
+        db = self._db_ready()
+        cursor = db.api_keys.find({"user_id": user_id}, {"key_hash": 0}).sort(
+            "created_at", DESCENDING
+        )
+        return [
+            {
+                "id": str(doc["_id"]),
+                "name": doc.get("name", "API Key"),
+                "prefix": doc.get("prefix", "inix-sk-..."),
+                "requests_count": int(doc.get("requests_count", 0)),
+                "tokens_count": int(doc.get("tokens_count", 0)),
+                "revoked": bool(doc.get("revoked", False)),
+                "last_used_at": _iso(doc.get("last_used_at")),
+                "created_at": _iso(doc.get("created_at")),
+            }
+            for doc in cursor
+        ]
+
+    def get_api_key_owner(self, key_hash: str) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        db = self._db_ready()
+        doc = db.api_keys.find_one({"key_hash": key_hash, "revoked": {"$ne": True}})
+        if not doc:
+            return None
+        user = self.get_user_by_id(str(doc["user_id"]))
+        if not user:
+            return None
+        key_info = {
+            "id": str(doc["_id"]),
+            "user_id": str(doc["user_id"]),
+            "name": doc.get("name", "API Key"),
+            "prefix": doc.get("prefix", "inix-sk-..."),
+        }
+        return key_info, user
+
+    def revoke_api_key(self, key_id: str, user_id: str) -> bool:
+        db = self._db_ready()
+        oid = _oid(key_id)
+        if oid is None:
+            return False
+        res = db.api_keys.delete_one({"_id": oid, "user_id": user_id})
+        return res.deleted_count > 0
+
+    def record_api_usage(
+        self,
+        key_id: str,
+        user_id: str,
+        endpoint: str,
+        model: str,
+        prompt_tokens: int,
+        completion_tokens: int,
+        latency_ms: float,
+    ) -> None:
+        db = self._db_ready()
+        now = _utc_now()
+        total = max(0, int(prompt_tokens) + int(completion_tokens))
+        oid = _oid(key_id)
+        if oid is not None:
+            db.api_keys.update_one(
+                {"_id": oid},
+                {
+                    "$inc": {"requests_count": 1, "tokens_count": total},
+                    "$set": {"last_used_at": now},
+                },
+            )
+        db.api_usage.insert_one(
+            {
+                "key_id": key_id,
+                "user_id": user_id,
+                "endpoint": endpoint,
+                "model": model,
+                "prompt_tokens": int(prompt_tokens),
+                "completion_tokens": int(completion_tokens),
+                "total_tokens": total,
+                "latency_ms": round(float(latency_ms), 2),
+                "created_at": now,
+            }
+        )
+
+    def get_api_usage_summary(self, user_id: str) -> dict[str, Any]:
+        db = self._db_ready()
+        keys = self.list_api_keys(user_id)
+        total_requests = sum(k["requests_count"] for k in keys)
+        total_tokens = sum(k["tokens_count"] for k in keys)
+        recent = list(
+            db.api_usage.find({"user_id": user_id}, {"_id": 0, "user_id": 0})
+            .sort("created_at", DESCENDING)
+            .limit(15)
+        )
+        for item in recent:
+            item["created_at"] = _iso(item.get("created_at"))
+        return {
+            "active_keys": len(keys),
+            "total_requests": total_requests,
+            "total_tokens": total_tokens,
+            "recent": recent,
+        }

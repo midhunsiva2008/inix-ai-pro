@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>INIX API · Developer Console</title>
+  <link rel="manifest" href="manifest.json?v=8" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="css/developers.css?v=8" />
+</head>
+<body>
+  <header class="dev-topbar">
+    <div class="dev-topbar-left">
+      <a href="./" class="circle-link" title="Back to Chat" aria-label="Back to Chat">←</a>
+      <div>
+        <h1>INIX Developer API</h1>
+        <span class="sub">OpenAI (/v1) & Gemini (/v1beta) compatible</span>
+      </div>
+    </div>
+    <div class="dev-topbar-right">
+      <a href="/docs" target="_blank" rel="noopener" class="pill-link">Swagger Docs</a>
+      <button type="button" class="pill-btn" id="themeBtn">Black</button>
+    </div>
+  </header>
+
+  <main class="dev-container">
+    <!-- Usage Stats -->
+    <section class="stats-grid" aria-label="API usage stats">
+      <div class="stat-card">
+        <span>Active Keys</span>
+        <strong id="statKeys">0</strong>
+      </div>
+      <div class="stat-card">
+        <span>Total Requests</span>
+        <strong id="statReqs">0</strong>
+      </div>
+      <div class="stat-card">
+        <span>Total Tokens</span>
+        <strong id="statTokens">0</strong>
+      </div>
+      <div class="stat-card">
+        <span>Base URL</span>
+        <strong class="mono-sm" id="baseUrlLabel">/v1</strong>
+      </div>
+    </section>
+
+    <!-- API Keys Section -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>API Keys</h2>
+          <p class="muted">Create secret keys (`inix-sk-...`) stored hashed in MongoDB Atlas. Use with OpenAI SDK, Gemini REST, or cURL.</p>
+        </div>
+      </div>
+
+      <form id="createKeyForm" class="key-form">
+        <input type="text" id="keyNameInput" placeholder="Key name (e.g., My Android App)" maxlength="60" required />
+        <button type="submit" class="primary-btn" id="createKeyBtn">Create Key</button>
+      </form>
+
+      <div class="new-key-box" id="newKeyBox" hidden>
+        <div class="new-key-warn">Copy this key now — it will never be shown again.</div>
+        <div class="new-key-row">
+          <code id="newKeyValue"></code>
+          <button type="button" class="secondary-btn" id="copyNewKeyBtn">Copy</button>
+        </div>
+      </div>
+
+      <div class="keys-list" id="keysList">
+        <div class="empty">Loading keys...</div>
+      </div>
+    </section>
+
+    <!-- Live Playground -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Live API Playground</h2>
+          <p class="muted">Test OpenAI & Gemini compatible endpoints right from your browser.</p>
+        </div>
+      </div>
+
+      <div class="play-grid">
+        <div class="field">
+          <label for="pgFormat">API Format</label>
+          <select id="pgFormat">
+            <option value="openai">OpenAI · POST /v1/chat/completions</option>
+            <option value="gemini">Gemini · POST /v1beta/models/:generateContent</option>
+            <option value="embeddings">OpenAI · POST /v1/embeddings</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="pgModel">Model</label>
+          <select id="pgModel">
+            <option value="inix-pro-1">inix-pro-1</option>
+            <option value="inix-vision-1">inix-vision-1</option>
+            <option value="inix-pytorch-cpu">inix-pytorch-cpu</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="pgApiKey">API Key (auto-filled when you create a key above)</label>
+        <input type="password" id="pgApiKey" placeholder="inix-sk-..." autocomplete="off" />
+      </div>
+
+      <div class="field">
+        <label for="pgPrompt">Prompt</label>
+        <textarea id="pgPrompt" rows="2" placeholder="Ask something...">Hey! Tell me a cool fun fact.</textarea>
+      </div>
+
+      <div class="play-actions">
+        <button type="button" class="primary-btn" id="runPlaygroundBtn">Send Request</button>
+        <span class="muted" id="pgLatency"></span>
+      </div>
+
+      <pre class="code-out" id="pgOutput">Response JSON will appear here...</pre>
+    </section>
+
+    <!-- Quickstart Snippets -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Code Examples</h2>
+          <p class="muted">Drop INIX API into any Python, JavaScript, Android, or cURL project.</p>
+        </div>
+      </div>
+
+      <div class="snippet-tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-lang="curl">cURL</button>
+        <button type="button" class="tab-btn" data-lang="python">Python (OpenAI SDK)</button>
+        <button type="button" class="tab-btn" data-lang="js">JavaScript</button>
+        <button type="button" class="tab-btn" data-lang="gemini">Gemini REST</button>
+      </div>
+
+      <div class="snippet-wrap">
+        <pre class="code-out" id="snippetCode"></pre>
+        <button type="button" class="copy-float-btn" id="copySnippetBtn">Copy</button>
+      </div>
+    </section>
+
+    <!-- Recent Usage -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Recent API Calls</h2>
+      </div>
+      <div class="usage-table-wrap">
+        <table class="usage-table" id="usageTable">
+          <thead>
+            <tr>
+              <th>Endpoint</th>
+              <th>Model</th>
+              <th>Tokens</th>
+              <th>Latency</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="usageBody">
+            <tr><td colspan="5" class="empty">No API calls yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="js/developers.js?v=8"></script>
+</body>
+</html>

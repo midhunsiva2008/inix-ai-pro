@@ -43,6 +43,7 @@ from backend.database import (
     DuplicateEmailError,
     MongoAtlasDB,
 )
+from backend.developer_api import build_developer_router
 from backend.engine import InixEngine
 from backend.vision import analyze_and_prepare_photo
 
@@ -71,7 +72,7 @@ app.add_middleware(
     allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "Authorization"],
+    allow_headers=["Content-Type", "Authorization", "x-api-key", "x-goog-api-key"],
 )
 
 
@@ -81,6 +82,11 @@ async def security_headers(request: Request, call_next: Any) -> Response:
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "same-origin"
+    path = request.url.path.lower()
+    if path.startswith("/app") and (
+        path.endswith("/") or path.endswith(".html") or path.endswith(".css") or path.endswith(".js")
+    ):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     return response
 
 
@@ -183,7 +189,16 @@ def root(request: Request) -> Any:
         "database": db.status(),
         "ui_url": "/app/",
         "login_url": "/app/login.html",
+        "developers_url": "/app/developers.html",
+        "openai_base_url": "/v1",
+        "gemini_base_url": "/v1beta",
+        "docs_url": "/docs",
     }
+
+
+@app.get("/developers")
+def developers_redirect() -> RedirectResponse:
+    return RedirectResponse(url="/app/developers.html")
 
 
 @app.get("/health")
@@ -544,3 +559,7 @@ def persistent_chat(
         "model": engine.model_name,
         "pipeline": pipeline,
     }
+
+
+# --- Mount OpenAI-compatible (/v1) & Gemini-compatible (/v1beta) Developer API ---
+app.include_router(build_developer_router(db=db, engine=engine, get_current_user=get_current_user))
