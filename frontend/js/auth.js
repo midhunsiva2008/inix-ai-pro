@@ -261,6 +261,23 @@
   });
 
   // Init
+  const authThemeToggle = document.getElementById("authThemeToggle");
+  function applyAuthTheme(theme) {
+    const mode = theme === "light" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", mode);
+    localStorage.setItem("inix_theme", mode);
+    if (authThemeToggle) {
+      authThemeToggle.textContent = mode === "dark" ? "White mode" : "Black mode";
+    }
+  }
+  applyAuthTheme(localStorage.getItem("inix_theme") || "dark");
+  if (authThemeToggle) {
+    authThemeToggle.addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+      applyAuthTheme(current === "dark" ? "light" : "dark");
+    });
+  }
+
   const params = new URLSearchParams(window.location.search);
   if (params.get("mode") === "register") {
     switchTab("register");

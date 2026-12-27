@@ -42,6 +42,7 @@
   const statusPill = document.getElementById("statusPill");
   const statusText = document.getElementById("statusText");
   const topPhotosBtn = document.getElementById("topPhotosBtn");
+  const themeToggleBtn = document.getElementById("themeToggleBtn");
   const inspectorToggle = document.getElementById("inspectorToggle");
   const exportBtn = document.getElementById("exportBtn");
   const errorBanner = document.getElementById("errorBanner");
@@ -137,7 +138,34 @@
   let facingMode = "environment";
   let capturedDataUrl = null;
 
-  // Hide pipeline details by default (Claude-clean)
+  function applyTheme(theme) {
+    const mode = theme === "light" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", mode);
+    localStorage.setItem("inix_theme", mode);
+    if (themeToggleBtn) {
+      themeToggleBtn.textContent = mode === "dark" ? "White" : "Black";
+    }
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute("content", mode === "dark" ? "#000000" : "#ffffff");
+  }
+
+  function createLogoMarkElement() {
+    const mark = document.createElement("div");
+    mark.className = "assistant-mark";
+    const imgDark = document.createElement("img");
+    imgDark.src = "logo-white.png";
+    imgDark.alt = "INIX AI";
+    imgDark.className = "logo-for-dark";
+    const imgLight = document.createElement("img");
+    imgLight.src = "logo-black.png";
+    imgLight.alt = "INIX AI";
+    imgLight.className = "logo-for-light";
+    mark.append(imgDark, imgLight);
+    return mark;
+  }
+
+  // Hide pipeline details by default (clean look)
+  applyTheme(localStorage.getItem("inix_theme") || "dark");
   messagesEl.classList.add("hide-pipeline");
 
   function authHeaders(extra = {}) {
@@ -623,10 +651,7 @@
     row.className = `message-row ${isUser ? "user" : "assistant"}${options.isError ? " error" : ""}`;
 
     if (!isUser) {
-      const mark = document.createElement("div");
-      mark.className = "assistant-mark";
-      mark.textContent = "✳";
-      row.appendChild(mark);
+      row.appendChild(createLogoMarkElement());
     }
 
     const content = document.createElement("div");
@@ -729,16 +754,14 @@
     messagesEl.hidden = false;
     const row = document.createElement("div");
     row.className = "message-row assistant";
-    const mark = document.createElement("div");
-    mark.className = "assistant-mark";
-    mark.textContent = "✳";
+    row.appendChild(createLogoMarkElement());
     const content = document.createElement("div");
     content.className = "msg-content";
     const dots = document.createElement("div");
     dots.className = "typing-dots";
     for (let i = 0; i < 3; i += 1) dots.appendChild(document.createElement("span"));
     content.appendChild(dots);
-    row.append(mark, content);
+    row.append(content);
     messagesEl.appendChild(row);
     scrollToBottom();
     return row;
@@ -962,7 +985,8 @@
       userName.textContent = currentUser.name;
       userEmail.textContent = currentUser.email;
       userAvatar.textContent = userInitials(currentUser.name);
-      userAvatar.style.background = currentUser.avatar_color || "#d97757";
+      userAvatar.style.background = "var(--accent)";
+      userAvatar.style.color = "var(--accent-ink)";
       const first = currentUser.name.split(/\s+/)[0];
       welcomeTitle.textContent = `Good to see you, ${first}.`;
       setStatus("online", data.model?.vision_cloud_enabled ? "Vision AI" : "Online");
@@ -985,6 +1009,12 @@
   newChatBtn.addEventListener("click", startNewChat);
   tabChats.addEventListener("click", () => switchSideTab("chats"));
   tabPhotos.addEventListener("click", () => switchSideTab("photos"));
+  if (themeToggleBtn) {
+    themeToggleBtn.addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+      applyTheme(current === "dark" ? "light" : "dark");
+    });
+  }
   topPhotosBtn.addEventListener("click", openPhotosDrawer);
   heroSearchPhotosBtn.addEventListener("click", openPhotosDrawer);
   quickPhotoSearchBtn.addEventListener("click", openPhotosDrawer);

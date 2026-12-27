@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#090b10" />
+  <meta name="theme-color" content="#000000" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="INIX AI" />
   <title>Sign In · INIX AI Pro</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="stylesheet" href="css/auth.css" />
 </head>
 <body>
@@ -20,7 +21,10 @@
 
       <div class="brand-content">
         <div class="brand-header">
-          <div class="brand-logo" aria-hidden="true">✦</div>
+          <div class="brand-logo" aria-hidden="true">
+            <img src="logo-white.png" alt="INIX AI logo" class="logo-for-dark" />
+            <img src="logo-black.png" alt="INIX AI logo" class="logo-for-light" />
+          </div>
           <div>
             <div class="brand-wordmark">INIX AI</div>
             <div class="brand-tagline">Conversational Intelligence Workspace</div>
@@ -78,8 +82,12 @@
 
     <!-- Right auth form panel -->
     <main class="form-panel">
+      <button type="button" class="theme-float-btn" id="authThemeToggle">White mode</button>
       <div class="mobile-brand">
-        <div class="brand-logo small" aria-hidden="true">✦</div>
+        <div class="brand-logo small" aria-hidden="true">
+          <img src="logo-white.png" alt="INIX AI logo" class="logo-for-dark" />
+          <img src="logo-black.png" alt="INIX AI logo" class="logo-for-light" />
+        </div>
         <span class="brand-wordmark">INIX AI</span>
       </div>
 

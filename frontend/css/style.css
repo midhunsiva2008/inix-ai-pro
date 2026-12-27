@@ -1,33 +1,67 @@
 :root {
-  /* Claude-inspired warm obsidian palette */
-  --bg: #141413;
-  --bg-sidebar: #1b1b19;
-  --bg-elevated: #232320;
-  --bg-input: #22221f;
-  --bg-hover: rgba(255, 248, 236, 0.06);
-  --bg-active: rgba(217, 119, 87, 0.14);
-  --bg-user: #2c2b27;
+  /* Pure Black & White Monochrome Theme (Default: Black bg / White ink) */
+  --bg: #000000;
+  --bg-sidebar: #0a0a0a;
+  --bg-elevated: #141414;
+  --bg-input: #0e0e0e;
+  --bg-hover: rgba(255, 255, 255, 0.08);
+  --bg-active: rgba(255, 255, 255, 0.14);
+  --bg-user: #1f1f1f;
   --bg-bot: transparent;
-  --border: rgba(255, 248, 236, 0.09);
-  --border-strong: rgba(255, 248, 236, 0.17);
-  --text: #eceae4;
-  --text-muted: #a6a298;
-  --text-dim: #7b776e;
-  --accent: #d97757;
-  --accent-hover: #e58767;
-  --accent-soft: rgba(217, 119, 87, 0.16);
-  --online: #4ade80;
-  --offline: #f87171;
+  --border: rgba(255, 255, 255, 0.14);
+  --border-strong: rgba(255, 255, 255, 0.28);
+  --text: #ffffff;
+  --text-muted: #bdbdbd;
+  --text-dim: #8a8a8a;
+  --accent: #ffffff;
+  --accent-hover: #e5e5e5;
+  --accent-ink: #000000;
+  --accent-soft: rgba(255, 255, 255, 0.12);
+  --online: #22c55e;
+  --offline: #ef4444;
   --checking: #eab308;
-  --danger-bg: rgba(220, 38, 38, 0.13);
-  --danger-border: rgba(248, 113, 113, 0.35);
+  --danger-bg: rgba(255, 255, 255, 0.06);
+  --danger-border: rgba(255, 255, 255, 0.35);
   --radius-sm: 10px;
   --radius-md: 14px;
   --radius-lg: 22px;
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   --font-serif: "Newsreader", "Iowan Old Style", Georgia, "Times New Roman", serif;
   --font-mono: "Cascadia Code", "Fira Code", Consolas, ui-monospace, monospace;
+  --logo-filter: none;
+  --topbar-bg: rgba(0, 0, 0, 0.9);
+  --modal-bg: #0f0f0f;
 }
+
+/* Light Monochrome Theme (White bg / Black ink) */
+[data-theme="light"] {
+  --bg: #ffffff;
+  --bg-sidebar: #f5f5f5;
+  --bg-elevated: #eaeaea;
+  --bg-input: #f7f7f7;
+  --bg-hover: rgba(0, 0, 0, 0.06);
+  --bg-active: rgba(0, 0, 0, 0.1);
+  --bg-user: #efefef;
+  --border: rgba(0, 0, 0, 0.14);
+  --border-strong: rgba(0, 0, 0, 0.28);
+  --text: #000000;
+  --text-muted: #404040;
+  --text-dim: #6b6b6b;
+  --accent: #000000;
+  --accent-hover: #262626;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(0, 0, 0, 0.08);
+  --danger-bg: rgba(0, 0, 0, 0.05);
+  --danger-border: rgba(0, 0, 0, 0.35);
+  --topbar-bg: rgba(255, 255, 255, 0.92);
+  --modal-bg: #ffffff;
+}
+
+/* Swap white/black transparent logo automatically */
+.logo-for-light { display: none; }
+.logo-for-dark { display: block; }
+[data-theme="light"] .logo-for-light { display: block; }
+[data-theme="light"] .logo-for-dark { display: none; }
 
 * {
   box-sizing: border-box;
@@ -98,15 +132,52 @@ body {
 }
 
 .brand-mark {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: transparent;
   display: grid;
   place-items: center;
-  font-size: 18px;
-  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.brand-mark img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.welcome-mark {
+  width: 78px;
+  height: 78px;
+  margin: 0 auto 16px;
+  display: grid;
+  place-items: center;
+}
+
+.welcome-mark img {
+  width: 78px;
+  height: 78px;
+  object-fit: contain;
+}
+
+.assistant-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+  padding: 3px;
+}
+
+.assistant-mark img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
 }
 
 .brand-name {
@@ -150,7 +221,7 @@ body {
 }
 
 .new-chat-btn:hover {
-  background: #2b2b27;
+  background: var(--bg-hover);
   border-color: var(--accent);
 }
 
@@ -347,8 +418,8 @@ body {
 
 .filter-chip.active {
   background: var(--accent-soft);
-  border-color: rgba(217, 119, 87, 0.45);
-  color: #f6c4b3;
+  border-color: var(--accent);
+  color: var(--text);
 }
 
 .photo-side-actions {
@@ -559,7 +630,7 @@ body {
   gap: 10px;
   padding: 0 18px;
   border-bottom: 1px solid var(--border);
-  background: rgba(20, 20, 19, 0.88);
+  background: var(--topbar-bg);
   backdrop-filter: blur(10px);
 }
 
@@ -812,12 +883,27 @@ body {
 .quick-action-btn.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #141413;
+  color: var(--accent-ink);
   font-weight: 600;
 }
 
 .quick-action-btn.primary:hover {
   background: var(--accent-hover);
+}
+
+.send-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: none;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 1.15rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 0.14s ease, opacity 0.14s ease, transform 0.1s ease;
 }
 
 .suggestions {
@@ -842,7 +928,7 @@ body {
 }
 
 .suggestion-card:hover {
-  border-color: rgba(217, 119, 87, 0.45);
+  border-color: var(--border-strong);
   background: var(--bg-elevated);
 }
 
@@ -957,7 +1043,7 @@ body {
   border: 1px solid var(--border);
   padding: 1px 6px;
   border-radius: 5px;
-  color: #f3c4b3;
+  color: var(--text);
 }
 
 .message-row.error .assistant-prose {
@@ -1143,7 +1229,7 @@ body {
 }
 
 .composer-shell:focus-within {
-  border-color: rgba(217, 119, 87, 0.55);
+  border-color: var(--accent);
 }
 
 .attachment-bar {
@@ -1273,7 +1359,7 @@ body {
   border-radius: 10px;
   border: none;
   background: var(--accent);
-  color: #141413;
+  color: var(--accent-ink);
   font-size: 1.15rem;
   font-weight: 700;
   cursor: pointer;
@@ -1290,6 +1376,17 @@ body {
 .send-btn:disabled {
   opacity: 0.35;
   cursor: not-allowed;
+}
+
+.primary-btn {
+  padding: 8px 15px;
+  border-radius: 8px;
+  border: none;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .composer-disclaimer {
@@ -1314,10 +1411,10 @@ body {
 .modal-card {
   width: 100%;
   max-width: 490px;
-  background: #1c1c1a;
+  background: var(--modal-bg);
   border: 1px solid var(--border-strong);
   border-radius: 16px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
   overflow: hidden;
 }
 
@@ -1561,7 +1658,7 @@ body {
   border-radius: 8px;
   border: none;
   background: var(--accent);
-  color: #141413;
+  color: var(--accent-ink);
   font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
@@ -1626,7 +1723,7 @@ body {
 .toast {
   padding: 10px 14px;
   border-radius: 10px;
-  background: #232320;
+  background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
   color: var(--text);
   font-size: 0.83rem;

@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#141413" />
+  <meta name="theme-color" content="#000000" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="INIX AI" />
   <title>INIX AI Pro</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -17,7 +18,10 @@
     <aside class="sidebar" id="sidebar" aria-label="Workspace navigation">
       <div class="sidebar-top">
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true">✳</span>
+          <span class="brand-mark" aria-hidden="true">
+            <img src="logo-white.png" alt="" class="logo-for-dark" />
+            <img src="logo-black.png" alt="" class="logo-for-light" />
+          </span>
           <span class="brand-name">INIX</span>
           <span class="version-badge">Pro</span>
         </div>
@@ -168,6 +172,9 @@
         </div>
 
         <div class="topbar-right">
+          <button class="action-pill-btn" id="themeToggleBtn" type="button" title="Switch Black / White theme">
+            White
+          </button>
           <button class="action-pill-btn" id="topPhotosBtn" type="button" title="Search your photo library">
             Photos
           </button>
@@ -196,7 +203,10 @@
       <section class="chat-scroll" id="chatScroll" aria-live="polite">
         <!-- Claude-inspired Welcome Screen -->
         <div class="welcome-view" id="welcomeView">
-          <div class="welcome-mark" aria-hidden="true">✳</div>
+          <div class="welcome-mark" aria-hidden="true">
+            <img src="logo-white.png" alt="INIX AI logo" class="logo-for-dark" />
+            <img src="logo-black.png" alt="INIX AI logo" class="logo-for-light" />
+          </div>
           <h1 class="welcome-title" id="welcomeTitle">How can I help you today?</h1>
           <p class="welcome-subtitle">
             Chat casually, snap a photo with your camera, or search everything saved in your library.
