@@ -6,74 +6,76 @@
       ? window.location.origin
       : "http://127.0.0.1:8001";
 
-  // Elements
+  // Drawer & Navigation
   const sidebar = document.getElementById("sidebar");
   const sidebarBackdrop = document.getElementById("sidebarBackdrop");
   const menuBtn = document.getElementById("menuBtn");
-  const closeSidebarBtn = document.getElementById("closeSidebarBtn");
-  const newChatBtn = document.getElementById("newChatBtn");
-  const tabChats = document.getElementById("tabChats");
-  const tabPhotos = document.getElementById("tabPhotos");
-  const chatsPanel = document.getElementById("chatsPanel");
-  const photosPanel = document.getElementById("photosPanel");
-
+  const toggleSearchBtn = document.getElementById("toggleSearchBtn");
+  const drawerSearchWrap = document.getElementById("drawerSearchWrap");
   const searchInput = document.getElementById("searchInput");
   const historyList = document.getElementById("historyList");
   const historyEmpty = document.getElementById("historyEmpty");
-
-  const photoSearchInput = document.getElementById("photoSearchInput");
-  const photosGrid = document.getElementById("photosGrid");
-  const photosEmpty = document.getElementById("photosEmpty");
-  const sideCameraBtn = document.getElementById("sideCameraBtn");
-  const sideUploadBtn = document.getElementById("sideUploadBtn");
-
-  const dbChip = document.getElementById("dbChip");
-  const dbChipText = document.getElementById("dbChipText");
+  const newChatBtn = document.getElementById("newChatBtn");
+  const topNewChatBtn = document.getElementById("topNewChatBtn");
+  const userAvatarBtn = document.getElementById("userAvatarBtn");
   const userAvatar = document.getElementById("userAvatar");
-  const userName = document.getElementById("userName");
-  const userEmail = document.getElementById("userEmail");
-  const settingsBtn = document.getElementById("settingsBtn");
-  const logoutBtn = document.getElementById("logoutBtn");
+  const brandPillBtn = document.getElementById("brandPillBtn");
 
+  const menuImagesBtn = document.getElementById("menuImagesBtn");
+  const menuCameraBtn = document.getElementById("menuCameraBtn");
+  const menuLibraryBtn = document.getElementById("menuLibraryBtn");
+  const menuCustomizeBtn = document.getElementById("menuCustomizeBtn");
+  const menuExploreBtn = document.getElementById("menuExploreBtn");
+
+  // Main Canvas
   const mainDropZone = document.getElementById("mainDropZone");
   const dropOverlay = document.getElementById("dropOverlay");
-  const activeTitleBtn = document.getElementById("activeTitleBtn");
-  const activeTitleText = document.getElementById("activeTitleText");
-  const statusPill = document.getElementById("statusPill");
-  const statusText = document.getElementById("statusText");
-  const topPhotosBtn = document.getElementById("topPhotosBtn");
-  const themeToggleBtn = document.getElementById("themeToggleBtn");
-  const inspectorToggle = document.getElementById("inspectorToggle");
-  const exportBtn = document.getElementById("exportBtn");
   const errorBanner = document.getElementById("errorBanner");
   const errorText = document.getElementById("errorText");
   const retryHealthBtn = document.getElementById("retryHealthBtn");
-
   const chatScroll = document.getElementById("chatScroll");
   const welcomeView = document.getElementById("welcomeView");
-  const welcomeTitle = document.getElementById("welcomeTitle");
   const messagesEl = document.getElementById("messages");
-  const suggestions = document.getElementById("suggestions");
-  const heroCameraBtn = document.getElementById("heroCameraBtn");
-  const heroUploadBtn = document.getElementById("heroUploadBtn");
-  const heroSearchPhotosBtn = document.getElementById("heroSearchPhotosBtn");
 
+  const quickPhotoBtn = document.getElementById("quickPhotoBtn");
+  const quickCameraBtn = document.getElementById("quickCameraBtn");
+  const quickWriteBtn = document.getElementById("quickWriteBtn");
+
+  // Composer
   const chatForm = document.getElementById("chatForm");
   const messageInput = document.getElementById("messageInput");
   const sendBtn = document.getElementById("sendBtn");
-  const charCount = document.getElementById("charCount");
+  const sendIconWave = document.getElementById("sendIconWave");
+  const sendIconArrow = document.getElementById("sendIconArrow");
+  const micBtn = document.getElementById("micBtn");
+  const plusBtn = document.getElementById("plusBtn");
+  const plusPopover = document.getElementById("plusPopover");
+  const popCameraBtn = document.getElementById("popCameraBtn");
+  const popUploadBtn = document.getElementById("popUploadBtn");
+  const popSearchPhotosBtn = document.getElementById("popSearchPhotosBtn");
+  const popThemeBtn = document.getElementById("popThemeBtn");
+  const popThemeLabel = document.getElementById("popThemeLabel");
+
   const photoFileInput = document.getElementById("photoFileInput");
-  const attachBtn = document.getElementById("attachBtn");
-  const cameraBtn = document.getElementById("cameraBtn");
-  const quickPhotoSearchBtn = document.getElementById("quickPhotoSearchBtn");
   const attachmentBar = document.getElementById("attachmentBar");
   const attachmentThumb = document.getElementById("attachmentThumb");
   const attachmentName = document.getElementById("attachmentName");
   const attachmentSource = document.getElementById("attachmentSource");
   const removeAttachmentBtn = document.getElementById("removeAttachmentBtn");
-  const engineNote = document.getElementById("engineNote");
 
-  // Camera modal
+  // Modals
+  const photosModal = document.getElementById("photosModal");
+  const closePhotosModalBtn = document.getElementById("closePhotosModalBtn");
+  const photoSearchInput = document.getElementById("photoSearchInput");
+  const modalCameraBtn = document.getElementById("modalCameraBtn");
+  const modalUploadBtn = document.getElementById("modalUploadBtn");
+  const photosGrid = document.getElementById("photosGrid");
+  const photosEmpty = document.getElementById("photosEmpty");
+
+  const exploreModal = document.getElementById("exploreModal");
+  const closeExploreBtn = document.getElementById("closeExploreBtn");
+  const exploreGrid = document.getElementById("exploreGrid");
+
   const cameraModal = document.getElementById("cameraModal");
   const closeCameraBtn = document.getElementById("closeCameraBtn");
   const cameraVideo = document.getElementById("cameraVideo");
@@ -86,7 +88,6 @@
   const usePhotoBtn = document.getElementById("usePhotoBtn");
   const fallbackUploadBtn = document.getElementById("fallbackUploadBtn");
 
-  // Lightbox modal
   const lightboxModal = document.getElementById("lightboxModal");
   const closeLightboxBtn = document.getElementById("closeLightboxBtn");
   const lightboxTitle = document.getElementById("lightboxTitle");
@@ -98,19 +99,20 @@
   const findSimilarBtn = document.getElementById("findSimilarBtn");
   const deletePhotoBtn = document.getElementById("deletePhotoBtn");
 
-  // Settings & rename modals
   const settingsModal = document.getElementById("settingsModal");
   const closeSettingsBtn = document.getElementById("closeSettingsBtn");
+  const settingsThemeBtn = document.getElementById("settingsThemeBtn");
+  const inspectorToggle = document.getElementById("inspectorToggle");
   const modalUserName = document.getElementById("modalUserName");
   const modalUserEmail = document.getElementById("modalUserEmail");
   const modalConvCount = document.getElementById("modalConvCount");
   const modalPhotoCount = document.getElementById("modalPhotoCount");
   const modalDbBackend = document.getElementById("modalDbBackend");
-  const modalDbName = document.getElementById("modalDbName");
   const modalVisionMode = document.getElementById("modalVisionMode");
-  const modalParams = document.getElementById("modalParams");
   const modalDbNote = document.getElementById("modalDbNote");
+  const exportBtn = document.getElementById("exportBtn");
   const clearAllBtn = document.getElementById("clearAllBtn");
+  const logoutBtn = document.getElementById("logoutBtn");
 
   const renameModal = document.getElementById("renameModal");
   const closeRenameBtn = document.getElementById("closeRenameBtn");
@@ -121,13 +123,12 @@
 
   // State
   let currentUser = null;
-  let modelInfo = null;
   let conversations = [];
   let photos = [];
   let photoFilterSource = "";
   let activeConversation = null;
   let activeMessages = [];
-  let pendingAttachment = null; // { dataUrl, filename, source, photoId? }
+  let pendingAttachment = null;
   let lightboxPhoto = null;
   let renamingConvId = null;
   let isSending = false;
@@ -137,35 +138,27 @@
   let cameraStream = null;
   let facingMode = "environment";
   let capturedDataUrl = null;
+  let recognition = null;
+  let isListening = false;
 
+  // Theme (Default: pure crisp White background matching uploaded screenshots!)
   function applyTheme(theme) {
-    const mode = theme === "light" ? "light" : "dark";
+    const mode = theme === "dark" ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", mode);
     localStorage.setItem("inix_theme", mode);
-    if (themeToggleBtn) {
-      themeToggleBtn.textContent = mode === "dark" ? "White" : "Black";
-    }
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute("content", mode === "dark" ? "#000000" : "#ffffff");
+    const nextLabel = mode === "light" ? "Black Mode" : "White Mode";
+    if (popThemeLabel) popThemeLabel.textContent = nextLabel;
+    if (settingsThemeBtn) settingsThemeBtn.textContent = `Switch to ${mode === "light" ? "Black" : "White"}`;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", mode === "light" ? "#ffffff" : "#000000");
   }
 
-  function createLogoMarkElement() {
-    const mark = document.createElement("div");
-    mark.className = "assistant-mark";
-    const imgDark = document.createElement("img");
-    imgDark.src = "logo-white.png";
-    imgDark.alt = "INIX AI";
-    imgDark.className = "logo-for-dark";
-    const imgLight = document.createElement("img");
-    imgLight.src = "logo-black.png";
-    imgLight.alt = "INIX AI";
-    imgLight.className = "logo-for-light";
-    mark.append(imgDark, imgLight);
-    return mark;
+  function toggleTheme() {
+    const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+    applyTheme(cur === "light" ? "dark" : "light");
   }
 
-  // Hide pipeline details by default (clean look)
-  applyTheme(localStorage.getItem("inix_theme") || "dark");
+  applyTheme(localStorage.getItem("inix_theme") || "light");
   messagesEl.classList.add("hide-pipeline");
 
   function authHeaders(extra = {}) {
@@ -189,58 +182,18 @@
     return res;
   }
 
-  function showToast(msg, isError = false) {
+  function showToast(msg) {
     const t = document.createElement("div");
-    t.className = `toast${isError ? " error" : ""}`;
+    t.className = "toast";
     t.textContent = msg;
     toastStack.appendChild(t);
-    setTimeout(() => t.remove(), 3000);
+    setTimeout(() => t.remove(), 2600);
   }
 
-  function setSidebarOpen(open) {
+  function setDrawerOpen(open) {
     sidebar.classList.toggle("open", open);
     sidebarBackdrop.classList.toggle("visible", open);
     menuBtn.setAttribute("aria-expanded", String(open));
-  }
-
-  function switchSideTab(tab) {
-    const isChats = tab === "chats";
-    tabChats.classList.toggle("active", isChats);
-    tabPhotos.classList.toggle("active", !isChats);
-    tabChats.setAttribute("aria-selected", String(isChats));
-    tabPhotos.setAttribute("aria-selected", String(!isChats));
-    chatsPanel.hidden = !isChats;
-    photosPanel.hidden = isChats;
-    if (!isChats) {
-      fetchPhotos(photoSearchInput.value.trim(), photoFilterSource);
-    }
-  }
-
-  function openPhotosDrawer() {
-    switchSideTab("photos");
-    setSidebarOpen(true);
-    setTimeout(() => photoSearchInput.focus(), 60);
-  }
-
-  function setStatus(state, label) {
-    statusPill.dataset.state = state;
-    statusText.textContent = label;
-  }
-
-  function updateDatabaseUI(db) {
-    if (!db) {
-      dbChip.dataset.state = "offline";
-      dbChipText.textContent = "Atlas offline";
-      return;
-    }
-    if ((db.backend === "mongodb" || db.backend === "mongodb_atlas") && db.connected) {
-      dbChip.dataset.state = "mongo";
-      dbChipText.textContent =
-        db.backend === "mongodb_atlas" ? `Atlas · ${db.db_name}` : `MongoDB · ${db.db_name}`;
-    } else {
-      dbChip.dataset.state = "offline";
-      dbChipText.textContent = db.mongodb_configured ? "Atlas disconnected" : "Set MONGODB_URI";
-    }
   }
 
   function userInitials(name) {
@@ -250,55 +203,61 @@
       : parts[0].slice(0, 2).toUpperCase();
   }
 
-  function autoResize() {
-    messageInput.style.height = "auto";
-    messageInput.style.height = `${Math.min(messageInput.scrollHeight, 160)}px`;
+  function createLogoMarkElement() {
+    const mark = document.createElement("div");
+    mark.className = "assistant-mark";
+    const light = document.createElement("img");
+    light.src = "logo-black.png";
+    light.alt = "INIX AI";
+    light.className = "logo-for-light";
+    const dark = document.createElement("img");
+    dark.src = "logo-white.png";
+    dark.alt = "INIX AI";
+    dark.className = "logo-for-dark";
+    mark.append(light, dark);
+    return mark;
   }
 
-  function updateComposerState() {
-    const len = messageInput.value.length;
-    charCount.textContent = len > 0 ? `${len}` : "";
+  function autoResize() {
+    messageInput.style.height = "auto";
+    messageInput.style.height = `${Math.min(messageInput.scrollHeight, 120)}px`;
+  }
+
+  function updateSendIcon() {
     const hasPayload = messageInput.value.trim().length > 0 || Boolean(pendingAttachment);
-    sendBtn.disabled = isSending || !hasPayload;
+    sendIconWave.hidden = hasPayload;
+    sendIconArrow.hidden = !hasPayload;
+    sendBtn.disabled = isSending;
   }
 
   function scrollToBottom() {
     chatScroll.scrollTop = chatScroll.scrollHeight;
   }
 
-  function updateHeaderTitle() {
-    activeTitleText.textContent = activeConversation ? activeConversation.title : "New chat";
-    exportBtn.hidden = !activeConversation || activeMessages.length === 0;
-  }
-
-  // --- Safe Markdown-lite DOM renderer (zero innerHTML!) ---
-  function appendInlineFormatted(parent, text) {
-    const tokenRx = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+  // --- Safe Markdown Renderer ---
+  function appendInline(parent, text) {
+    const rx = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
     let last = 0;
-    let match;
-    while ((match = tokenRx.exec(text)) !== null) {
-      if (match.index > last) {
-        parent.appendChild(document.createTextNode(text.slice(last, match.index)));
-      }
-      const raw = match[0];
+    let m;
+    while ((m = rx.exec(text)) !== null) {
+      if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+      const raw = m[0];
       if (raw.startsWith("**") && raw.endsWith("**")) {
-        const strong = document.createElement("strong");
-        strong.textContent = raw.slice(2, -2);
-        parent.appendChild(strong);
+        const s = document.createElement("strong");
+        s.textContent = raw.slice(2, -2);
+        parent.appendChild(s);
       } else if (raw.startsWith("*") && raw.endsWith("*")) {
-        const em = document.createElement("em");
-        em.textContent = raw.slice(1, -1);
-        parent.appendChild(em);
-      } else if (raw.startsWith("`") && raw.endsWith("`")) {
-        const code = document.createElement("code");
-        code.textContent = raw.slice(1, -1);
-        parent.appendChild(code);
+        const e = document.createElement("em");
+        e.textContent = raw.slice(1, -1);
+        parent.appendChild(e);
+      } else {
+        const c = document.createElement("code");
+        c.textContent = raw.slice(1, -1);
+        parent.appendChild(c);
       }
-      last = match.index + raw.length;
+      last = m.index + raw.length;
     }
-    if (last < text.length) {
-      parent.appendChild(document.createTextNode(text.slice(last)));
-    }
+    if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
   }
 
   function renderProse(container, text) {
@@ -312,20 +271,20 @@
           container.appendChild(ul);
         }
         const li = document.createElement("li");
-        appendInlineFormatted(li, trimmed.slice(2));
+        appendInline(li, trimmed.slice(2));
         ul.appendChild(li);
-      } else if (trimmed === "") {
+      } else if (!trimmed) {
         ul = null;
       } else {
         ul = null;
         const p = document.createElement("p");
-        appendInlineFormatted(p, line);
+        appendInline(p, line);
         container.appendChild(p);
       }
     }
   }
 
-  // --- Attachment helpers ---
+  // --- Attachments ---
   function setAttachment(att) {
     pendingAttachment = att;
     if (!att) {
@@ -335,36 +294,55 @@
       attachmentThumb.src = att.dataUrl;
       attachmentName.textContent = att.filename || "photo.jpg";
       attachmentSource.textContent =
-        att.source === "camera"
-          ? "Camera snapshot"
-          : att.source === "library"
-            ? "From photo library"
-            : "Uploaded photo";
+        att.source === "camera" ? "Camera snapshot" : att.source === "library" ? "Photo library" : "Uploaded photo";
       attachmentBar.hidden = false;
     }
-    updateComposerState();
+    updateSendIcon();
     messageInput.focus();
   }
 
   function handleFileSelected(file, source = "upload") {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      showToast("Please select an image file (JPEG, PNG, WebP).", true);
-      return;
-    }
-    if (file.size > 8 * 1024 * 1024) {
-      showToast("Image must be 8 MB or smaller.", true);
-      return;
-    }
+    if (!file.type.startsWith("image/")) return showToast("Choose an image file (JPEG, PNG, WebP)");
+    if (file.size > 8 * 1024 * 1024) return showToast("Image must be 8 MB or smaller");
     const reader = new FileReader();
-    reader.onload = () => {
-      setAttachment({
-        dataUrl: String(reader.result),
-        filename: file.name || "photo.jpg",
-        source,
-      });
-    };
+    reader.onload = () => setAttachment({ dataUrl: String(reader.result), filename: file.name || "photo.jpg", source });
     reader.readAsDataURL(file);
+  }
+
+  // --- Voice Input (Web Speech API) ---
+  function toggleVoiceInput() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      return showToast("Voice input isn't supported in this browser");
+    }
+    if (isListening && recognition) {
+      recognition.stop();
+      return;
+    }
+    recognition = new SR();
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onstart = () => {
+      isListening = true;
+      micBtn.classList.add("listening");
+      showToast("Listening...");
+    };
+    recognition.onresult = (ev) => {
+      const spoken = ev.results?.[0]?.[0]?.transcript || "";
+      if (spoken) {
+        messageInput.value = (messageInput.value ? `${messageInput.value} ` : "") + spoken;
+        autoResize();
+        updateSendIcon();
+      }
+    };
+    recognition.onerror = () => showToast("Could not capture audio");
+    recognition.onend = () => {
+      isListening = false;
+      micBtn.classList.remove("listening");
+    };
+    recognition.start();
   }
 
   // --- Live Camera ---
@@ -391,12 +369,10 @@
       cameraVideo.hidden = true;
       snapPhotoBtn.hidden = true;
       switchCameraBtn.hidden = true;
-      cameraError.textContent =
-        "Live camera isn't available in this browser context (requires HTTPS or localhost). Click 'Upload instead' to choose a photo.";
+      cameraError.textContent = "Camera requires HTTPS or localhost. Tap 'Upload' to pick a photo.";
       cameraError.hidden = false;
       return;
     }
-
     try {
       cameraStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode, width: { ideal: 1280 }, height: { ideal: 960 } },
@@ -407,13 +383,14 @@
       cameraVideo.hidden = true;
       snapPhotoBtn.hidden = true;
       switchCameraBtn.hidden = true;
-      cameraError.textContent =
-        "Camera permission was blocked or no camera was detected. Allow camera access or click 'Upload instead'.";
+      cameraError.textContent = "Camera access denied or unavailable. Tap 'Upload' instead.";
       cameraError.hidden = false;
     }
   }
 
   function openCameraModal() {
+    plusPopover.hidden = true;
+    setDrawerOpen(false);
     cameraModal.hidden = false;
     startCamera();
   }
@@ -427,8 +404,7 @@
     if (!cameraStream || !cameraVideo.videoWidth) return;
     cameraCanvas.width = cameraVideo.videoWidth;
     cameraCanvas.height = cameraVideo.videoHeight;
-    const ctx = cameraCanvas.getContext("2d");
-    ctx.drawImage(cameraVideo, 0, 0);
+    cameraCanvas.getContext("2d").drawImage(cameraVideo, 0, 0);
     capturedDataUrl = cameraCanvas.toDataURL("image/jpeg", 0.88);
     cameraPreview.src = capturedDataUrl;
     cameraVideo.hidden = true;
@@ -439,14 +415,21 @@
     usePhotoBtn.hidden = false;
   }
 
-  // --- Photo Search Library & Lightbox ---
+  // --- Photos Modal & Lightbox ---
+  function openPhotosModal() {
+    plusPopover.hidden = true;
+    setDrawerOpen(false);
+    photosModal.hidden = false;
+    fetchPhotos(photoSearchInput.value.trim(), photoFilterSource);
+    setTimeout(() => photoSearchInput.focus(), 60);
+  }
+
   async function fetchPhotos(query = "", source = "") {
     try {
-      const params = new URLSearchParams();
-      if (query) params.set("q", query);
-      if (source) params.set("source", source);
-      const qs = params.toString() ? `?${params.toString()}` : "";
-      const res = await apiFetch(`/api/photos${qs}`);
+      const p = new URLSearchParams();
+      if (query) p.set("q", query);
+      if (source) p.set("source", source);
+      const res = await apiFetch(`/api/photos${p.toString() ? `?${p}` : ""}`);
       if (!res.ok) return;
       const data = await res.json();
       photos = data.photos || [];
@@ -470,11 +453,12 @@
       img.src = p.thumb_data_url || "";
       img.alt = p.caption || p.filename;
       img.loading = "lazy";
-      const overlay = document.createElement("div");
-      overlay.className = "photo-tile-overlay";
-      const color = p.dominant_colors?.[0]?.name || "";
-      overlay.textContent = color ? `${color} · ${p.filename}` : p.filename;
-      tile.append(img, overlay);
+      const ov = document.createElement("div");
+      ov.className = "photo-tile-overlay";
+      ov.textContent = p.dominant_colors?.[0]?.name
+        ? `${p.dominant_colors[0].name} · ${p.filename}`
+        : p.filename;
+      tile.append(img, ov);
       tile.addEventListener("click", () => openLightbox(p.id, p));
       photosGrid.appendChild(tile);
     }
@@ -485,9 +469,8 @@
     lightboxModal.hidden = false;
     lightboxTitle.textContent = fallbackMeta?.filename || "Photo";
     lightboxImg.src = fallbackMeta?.thumb_data_url || "";
-    lightboxCaption.textContent = fallbackMeta?.caption || "Loading details...";
+    lightboxCaption.textContent = fallbackMeta?.caption || "";
     renderLightboxMeta(fallbackMeta);
-
     try {
       const res = await apiFetch(`/api/photos/${encodeURIComponent(photoId)}`);
       if (res.ok) {
@@ -499,7 +482,7 @@
         renderLightboxMeta(data.photo);
       }
     } catch (_err) {
-      // Keep thumbnail fallback
+      // keep thumb
     }
   }
 
@@ -508,43 +491,29 @@
     lightboxTags.replaceChildren();
     if (!photo) return;
     for (const c of photo.dominant_colors || []) {
-      const chip = document.createElement("span");
-      chip.className = "color-swatch";
-      const dot = document.createElement("span");
-      dot.className = "color-dot";
-      dot.style.background = c.hex;
-      chip.append(dot, document.createTextNode(`${c.name} ${c.hex}`));
-      lightboxSwatches.appendChild(chip);
+      const s = document.createElement("span");
+      s.className = "color-swatch";
+      const d = document.createElement("span");
+      d.className = "color-dot";
+      d.style.background = c.hex;
+      s.append(d, document.createTextNode(`${c.name} ${c.hex}`));
+      lightboxSwatches.appendChild(s);
     }
     for (const tag of photo.tags || []) {
-      const el = document.createElement("button");
-      el.type = "button";
-      el.className = "photo-tag";
-      el.textContent = `#${tag}`;
-      el.addEventListener("click", () => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "photo-tag";
+      b.textContent = `#${tag}`;
+      b.addEventListener("click", () => {
         lightboxModal.hidden = true;
         photoSearchInput.value = tag;
-        openPhotosDrawer();
-        fetchPhotos(tag, photoFilterSource);
+        openPhotosModal();
       });
-      lightboxTags.appendChild(el);
+      lightboxTags.appendChild(b);
     }
   }
 
-  // --- Conversation History ---
-  function groupLabelForDate(iso) {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return "Older";
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const target = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    const diff = Math.floor((today - target) / 86400000);
-    if (diff <= 0) return "Today";
-    if (diff === 1) return "Yesterday";
-    if (diff <= 7) return "Previous 7 Days";
-    return "Older";
-  }
-
+  // --- Drawer History List ---
   function renderHistory() {
     historyList.replaceChildren();
     if (!conversations.length) {
@@ -552,63 +521,49 @@
       historyList.appendChild(historyEmpty);
       return;
     }
+    for (const conv of conversations) {
+      const row = document.createElement("div");
+      row.className = `history-item${activeConversation?.id === conv.id ? " active" : ""}`;
+      const title = document.createElement("span");
+      title.className = "history-item-title";
+      title.textContent = conv.title;
 
-    const order = ["Today", "Yesterday", "Previous 7 Days", "Older"];
-    const groups = new Map(order.map((k) => [k, []]));
-    for (const c of conversations) {
-      groups.get(groupLabelForDate(c.updated_at || c.created_at)).push(c);
-    }
-
-    for (const label of order) {
-      const items = groups.get(label);
-      if (!items.length) continue;
-
-      const sec = document.createElement("div");
-      const h = document.createElement("div");
-      h.className = "history-group-label";
-      h.textContent = label;
-      sec.appendChild(h);
-
-      const list = document.createElement("div");
-      list.className = "history-items";
-      for (const conv of items) {
-        const row = document.createElement("div");
-        row.className = `history-item${activeConversation?.id === conv.id ? " active" : ""}`;
-        const t = document.createElement("span");
-        t.className = "history-item-title";
-        t.textContent = conv.title;
-        t.title = conv.title;
-
-        const acts = document.createElement("div");
-        acts.className = "history-actions";
-        const edit = document.createElement("button");
-        edit.type = "button";
-        edit.className = "mini-action-btn";
-        edit.textContent = "✎";
-        edit.title = "Rename";
-        edit.addEventListener("click", (e) => {
-          e.stopPropagation();
-          openRenameModal(conv);
-        });
-        const del = document.createElement("button");
-        del.type = "button";
-        del.className = "mini-action-btn delete";
-        del.textContent = "🗑";
-        del.title = "Delete";
-        del.addEventListener("click", (e) => {
-          e.stopPropagation();
-          handleDeleteConversation(conv.id);
-        });
-        acts.append(edit, del);
-        row.append(t, acts);
-        row.addEventListener("click", () => {
-          loadConversation(conv.id);
-          setSidebarOpen(false);
-        });
-        list.appendChild(row);
-      }
-      sec.appendChild(list);
-      historyList.appendChild(sec);
+      const acts = document.createElement("div");
+      acts.className = "history-actions";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "mini-action-btn";
+      edit.textContent = "✎";
+      edit.title = "Rename";
+      edit.addEventListener("click", (e) => {
+        e.stopPropagation();
+        renamingConvId = conv.id;
+        renameInput.value = conv.title;
+        renameModal.hidden = false;
+        setTimeout(() => renameInput.focus(), 40);
+      });
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "mini-action-btn";
+      del.textContent = "✕";
+      del.title = "Delete";
+      del.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        if (!confirm("Delete this chat?")) return;
+        const r = await apiFetch(`/api/conversations/${encodeURIComponent(conv.id)}`, { method: "DELETE" });
+        if (r.ok) {
+          if (activeConversation?.id === conv.id) startNewChat();
+          fetchConversations(searchInput.value.trim());
+          showToast("Chat deleted");
+        }
+      });
+      acts.append(edit, del);
+      row.append(title, acts);
+      row.addEventListener("click", () => {
+        loadConversation(conv.id);
+        setDrawerOpen(false);
+      });
+      historyList.appendChild(row);
     }
   }
 
@@ -616,131 +571,101 @@
     const details = document.createElement("details");
     details.className = "pipeline-card";
     const summary = document.createElement("summary");
-    summary.textContent =
-      `${pipeline.mode || "local"} · ${pipeline.latency_ms ?? 0} ms (${String(pipeline.device || "cpu").toUpperCase()})`;
-    details.appendChild(summary);
+    summary.textContent = `${pipeline.mode || "local"} · ${pipeline.latency_ms ?? 0} ms`;
     const body = document.createElement("div");
     body.className = "pipeline-body";
-    const rows = [
-      ["Mode", pipeline.mode || "local"],
-      ["Tokens", JSON.stringify(pipeline.tokens || [])],
-      ["Raw", pipeline.decoded_raw || "—"],
-    ];
-    for (const [k, v] of rows) {
+    for (const [k, v] of [["Mode", pipeline.mode || "local"], ["Tokens", JSON.stringify(pipeline.tokens || [])]]) {
       const r = document.createElement("div");
       r.className = "pipeline-row";
       const ke = document.createElement("span");
       ke.className = "pipeline-key";
       ke.textContent = k;
       const ve = document.createElement("span");
-      ve.className = "pipeline-val";
       ve.textContent = v;
       r.append(ke, ve);
       body.appendChild(r);
     }
-    details.appendChild(body);
+    details.append(summary, body);
     return details;
   }
 
   function appendMessageElement(msg, options = {}) {
     welcomeView.hidden = true;
     messagesEl.hidden = false;
-
     const isUser = msg.role === "user";
     const row = document.createElement("div");
     row.className = `message-row ${isUser ? "user" : "assistant"}${options.isError ? " error" : ""}`;
-
-    if (!isUser) {
-      row.appendChild(createLogoMarkElement());
-    }
-
+    if (!isUser) row.appendChild(createLogoMarkElement());
     const content = document.createElement("div");
     content.className = "msg-content";
 
-    // Attached photo on user message
-    if (isUser && msg.photo && msg.photo.thumb_data_url) {
-      const pCard = document.createElement("div");
-      pCard.className = "msg-photo-card";
+    if (isUser && msg.photo?.thumb_data_url) {
+      const pc = document.createElement("div");
+      pc.className = "msg-photo-card";
       const img = document.createElement("img");
       img.src = msg.photo.thumb_data_url;
-      img.alt = msg.photo.caption || msg.photo.filename;
+      img.alt = msg.photo.filename;
       const cap = document.createElement("div");
       cap.className = "msg-photo-caption";
-      const left = document.createElement("span");
-      left.textContent = msg.photo.filename;
-      const right = document.createElement("span");
-      right.textContent = msg.photo.source === "camera" ? "Camera" : "Upload";
-      cap.append(left, right);
-      pCard.append(img, cap);
-      pCard.addEventListener("click", () => {
-        if (msg.photo.id) openLightbox(msg.photo.id, msg.photo);
-      });
-      content.appendChild(pCard);
+      cap.append(document.createTextNode(msg.photo.filename), document.createTextNode(msg.photo.source === "camera" ? "Camera" : "Upload"));
+      pc.append(img, cap);
+      pc.addEventListener("click", () => msg.photo.id && openLightbox(msg.photo.id, msg.photo));
+      content.appendChild(pc);
     }
 
     if (isUser) {
-      const bubble = document.createElement("div");
-      bubble.className = "user-bubble";
-      bubble.textContent = msg.content;
-      content.appendChild(bubble);
+      const b = document.createElement("div");
+      b.className = "user-bubble";
+      b.textContent = msg.content;
+      content.appendChild(b);
     } else {
       const prose = document.createElement("div");
       prose.className = "assistant-prose";
       renderProse(prose, msg.content);
       content.appendChild(prose);
 
-      // Matched photos grid for in-chat photo search
       if (Array.isArray(msg.matched_photos) && msg.matched_photos.length) {
-        const grid = document.createElement("div");
-        grid.className = "matched-photos-grid";
+        const g = document.createElement("div");
+        g.className = "matched-photos-grid";
         for (const p of msg.matched_photos) {
-          const card = document.createElement("div");
-          card.className = "matched-photo-card";
-          const img = document.createElement("img");
-          img.src = p.thumb_data_url || "";
-          img.alt = p.caption || p.filename;
-          const info = document.createElement("div");
-          info.className = "matched-photo-info";
-          info.textContent = p.dominant_colors?.[0]?.name
-            ? `${p.dominant_colors[0].name} · ${p.filename}`
-            : p.filename;
-          card.append(img, info);
-          card.addEventListener("click", () => openLightbox(p.id, p));
-          grid.appendChild(card);
+          const c = document.createElement("div");
+          c.className = "matched-photo-card";
+          const i = document.createElement("img");
+          i.src = p.thumb_data_url || "";
+          i.alt = p.filename;
+          const inf = document.createElement("div");
+          inf.className = "matched-photo-info";
+          inf.textContent = p.dominant_colors?.[0]?.name ? `${p.dominant_colors[0].name} · ${p.filename}` : p.filename;
+          c.append(i, inf);
+          c.addEventListener("click", () => openLightbox(p.id, p));
+          g.appendChild(c);
         }
-        content.appendChild(grid);
+        content.appendChild(g);
       }
 
       if (!options.isError) {
-        const actions = document.createElement("div");
-        actions.className = "msg-actions";
-        const copyBtn = document.createElement("button");
-        copyBtn.type = "button";
-        copyBtn.className = "msg-action-btn";
-        copyBtn.textContent = "Copy";
-        copyBtn.addEventListener("click", async () => {
-          try {
-            await navigator.clipboard.writeText(msg.content);
-            showToast("Copied");
-          } catch (_err) {
-            showToast("Copy failed", true);
-          }
+        const acts = document.createElement("div");
+        acts.className = "msg-actions";
+        const copy = document.createElement("button");
+        copy.type = "button";
+        copy.className = "msg-action-btn";
+        copy.textContent = "Copy";
+        copy.addEventListener("click", async () => {
+          await navigator.clipboard.writeText(msg.content).catch(() => {});
+          showToast("Copied");
         });
-        actions.appendChild(copyBtn);
+        acts.appendChild(copy);
         if (options.onRegenerate) {
-          const regen = document.createElement("button");
-          regen.type = "button";
-          regen.className = "msg-action-btn";
-          regen.textContent = "Retry";
-          regen.addEventListener("click", options.onRegenerate);
-          actions.appendChild(regen);
+          const retry = document.createElement("button");
+          retry.type = "button";
+          retry.className = "msg-action-btn";
+          retry.textContent = "Retry";
+          retry.addEventListener("click", options.onRegenerate);
+          acts.appendChild(retry);
         }
-        content.appendChild(actions);
+        content.appendChild(acts);
       }
-
-      if (msg.pipeline) {
-        content.appendChild(buildPipelineCard(msg.pipeline));
-      }
+      if (msg.pipeline) content.appendChild(buildPipelineCard(msg.pipeline));
     }
 
     row.appendChild(content);
@@ -761,7 +686,7 @@
     dots.className = "typing-dots";
     for (let i = 0; i < 3; i += 1) dots.appendChild(document.createElement("span"));
     content.appendChild(dots);
-    row.append(content);
+    row.appendChild(content);
     messagesEl.appendChild(row);
     scrollToBottom();
     return row;
@@ -774,14 +699,12 @@
       welcomeView.hidden = false;
       return;
     }
-    activeMessages.forEach((msg, idx) => {
-      const isLast = msg.role === "assistant" && idx === activeMessages.length - 1;
-      let onRegenerate = null;
-      if (isLast && activeMessages[idx - 1]?.role === "user") {
-        const prev = activeMessages[idx - 1];
-        onRegenerate = () => sendMessage(prev.content);
-      }
-      appendMessageElement(msg, { onRegenerate });
+    activeMessages.forEach((m, idx) => {
+      const isLast = m.role === "assistant" && idx === activeMessages.length - 1;
+      const prev = activeMessages[idx - 1];
+      appendMessageElement(m, {
+        onRegenerate: isLast && prev?.role === "user" ? () => sendMessage(prev.content) : null,
+      });
     });
   }
 
@@ -791,38 +714,16 @@
     messagesEl.replaceChildren();
     messagesEl.hidden = true;
     welcomeView.hidden = false;
-    updateHeaderTitle();
+    setDrawerOpen(false);
     renderHistory();
-    setSidebarOpen(false);
     messageInput.focus();
-  }
-
-  async function fetchHealth() {
-    try {
-      const res = await fetch(`${API_BASE}/health`);
-      if (!res.ok) throw new Error();
-      const data = await res.json();
-      updateDatabaseUI(data.database);
-      modelInfo = { name: data.model, vision_cloud_enabled: data.vision_cloud_enabled, ...(data.metadata || {}) };
-      setStatus("online", data.vision_cloud_enabled ? "Vision AI" : "Online");
-      engineNote.textContent = data.vision_cloud_enabled
-        ? "Cloud Multimodal Vision + Casual Chat + MongoDB Atlas Photo Search"
-        : "Casual chat · Live camera · MongoDB Atlas photo search";
-      errorBanner.hidden = true;
-    } catch (_err) {
-      setStatus("offline", "Offline");
-      errorText.textContent = `Cannot reach ${API_BASE}.`;
-      errorBanner.hidden = false;
-    }
   }
 
   async function fetchConversations(query = "") {
     try {
-      const qs = query ? `?q=${encodeURIComponent(query)}` : "";
-      const res = await apiFetch(`/api/conversations${qs}`);
+      const res = await apiFetch(`/api/conversations${query ? `?q=${encodeURIComponent(query)}` : ""}`);
       if (!res.ok) return;
-      const data = await res.json();
-      conversations = data.conversations || [];
+      conversations = (await res.json()).conversations || [];
       renderHistory();
     } catch (_err) {
       // handled
@@ -832,15 +733,14 @@
   async function loadConversation(convId) {
     try {
       const res = await apiFetch(`/api/conversations/${encodeURIComponent(convId)}`);
-      if (!res.ok) return showToast("Could not load chat", true);
+      if (!res.ok) return showToast("Could not load chat");
       const data = await res.json();
       activeConversation = data.conversation;
       activeMessages = data.messages || [];
-      updateHeaderTitle();
       renderHistory();
       renderMessages();
     } catch (_err) {
-      showToast("Error loading chat", true);
+      showToast("Error loading chat");
     }
   }
 
@@ -850,103 +750,71 @@
     if ((!message && !att) || isSending) return;
 
     isSending = true;
+    plusPopover.hidden = true;
     messageInput.value = "";
     setAttachment(null);
     autoResize();
-    updateComposerState();
+    updateSendIcon();
 
     appendMessageElement({
       role: "user",
-      content: message || (att ? "📸 Look at this photo" : ""),
+      content: message || (att ? "Look at this photo" : ""),
       photo: att ? { thumb_data_url: att.dataUrl, filename: att.filename, source: att.source } : null,
     });
-    const typingRow = appendTypingIndicator();
+    const typing = appendTypingIndicator();
 
     try {
       const body = { message };
       if (activeConversation) body.conversation_id = activeConversation.id;
       if (att) {
-        if (att.photoId) {
-          body.photo_id = att.photoId;
-        } else {
+        if (att.photoId) body.photo_id = att.photoId;
+        else {
           body.image_data_url = att.dataUrl;
           body.image_filename = att.filename;
           body.image_source = att.source;
         }
       }
-
       const res = await apiFetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
       const data = await res.json().catch(() => ({}));
-      typingRow.remove();
-
+      typing.remove();
       if (!res.ok) {
-        appendMessageElement(
-          { role: "assistant", content: data.detail || `Request failed (${res.status})` },
-          { isError: true }
-        );
+        appendMessageElement({ role: "assistant", content: data.detail || `Error (${res.status})` }, { isError: true });
         return;
       }
-
       activeConversation = data.conversation;
       activeMessages.push(data.user_message, data.assistant_message);
-      updateHeaderTitle();
       renderMessages();
       fetchConversations(searchInput.value.trim());
-      if (att && !att.photoId) {
-        fetchPhotos(photoSearchInput.value.trim(), photoFilterSource);
-      }
     } catch (err) {
-      typingRow.remove();
+      typing.remove();
       if (err.message !== "Unauthorized") {
-        appendMessageElement(
-          { role: "assistant", content: "Connection error. Please try again." },
-          { isError: true }
-        );
+        appendMessageElement({ role: "assistant", content: "Connection error. Please try again." }, { isError: true });
       }
     } finally {
       isSending = false;
-      updateComposerState();
+      updateSendIcon();
       messageInput.focus();
     }
   }
 
-  async function handleDeleteConversation(convId) {
-    if (!confirm("Delete this conversation?")) return;
-    const res = await apiFetch(`/api/conversations/${encodeURIComponent(convId)}`, { method: "DELETE" });
-    if (res.ok) {
-      if (activeConversation?.id === convId) startNewChat();
-      fetchConversations(searchInput.value.trim());
-      showToast("Conversation deleted");
-    }
-  }
-
-  function openRenameModal(conv) {
-    renamingConvId = conv.id;
-    renameInput.value = conv.title;
-    renameModal.hidden = false;
-    setTimeout(() => renameInput.focus(), 40);
-  }
-
   async function openSettingsModal() {
+    setDrawerOpen(false);
     try {
       const res = await apiFetch("/api/auth/me");
       if (res.ok) {
-        const data = await res.json();
-        updateDatabaseUI(data.database);
-        modalUserName.textContent = data.user.name;
-        modalUserEmail.textContent = data.user.email;
-        modalConvCount.textContent = String(data.stats?.total_conversations ?? 0);
-        modalPhotoCount.textContent = String(data.stats?.total_photos ?? 0);
-        modalDbBackend.textContent = data.database?.backend === "mongodb_atlas" ? "MongoDB Atlas" : "MongoDB";
-        modalDbName.textContent = data.database?.db_name || "—";
-        modalVisionMode.textContent = data.model?.vision_cloud_enabled ? "Gemini Multimodal" : "Local Color/Scene";
-        modalParams.textContent = data.model?.params ? data.model.params.toLocaleString() : "—";
-        if (data.database?.error) {
-          modalDbNote.textContent = data.database.error;
+        const d = await res.json();
+        modalUserName.textContent = d.user.name;
+        modalUserEmail.textContent = d.user.email;
+        modalConvCount.textContent = String(d.stats?.total_conversations ?? 0);
+        modalPhotoCount.textContent = String(d.stats?.total_photos ?? 0);
+        modalDbBackend.textContent = d.database?.backend === "mongodb_atlas" ? "MongoDB Atlas" : "MongoDB";
+        modalVisionMode.textContent = d.model?.vision_cloud_enabled ? "Gemini Vision" : "Local Color/Scene";
+        if (d.database?.error) {
+          modalDbNote.textContent = d.database.error;
           modalDbNote.hidden = false;
         } else {
           modalDbNote.hidden = true;
@@ -958,106 +826,80 @@
     settingsModal.hidden = false;
   }
 
-  function exportCurrentChat() {
-    if (!activeConversation || !activeMessages.length) return;
-    const lines = [`# ${activeConversation.title}`, ""];
-    for (const m of activeMessages) {
-      lines.push(`### ${m.role === "user" ? (currentUser?.name || "You") : "INIX AI"}`);
-      lines.push(m.content, "");
-    }
-    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `inix-${activeConversation.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 32) || "chat"}.md`;
-    a.click();
-    showToast("Exported Markdown");
-  }
-
   async function bootstrap() {
     try {
       const res = await apiFetch("/api/auth/me");
       if (!res.ok) return;
-      const data = await res.json();
-      currentUser = data.user;
-      modelInfo = data.model;
-      updateDatabaseUI(data.database);
-
-      userName.textContent = currentUser.name;
-      userEmail.textContent = currentUser.email;
+      const d = await res.json();
+      currentUser = d.user;
       userAvatar.textContent = userInitials(currentUser.name);
-      userAvatar.style.background = "var(--accent)";
-      userAvatar.style.color = "var(--accent-ink)";
-      const first = currentUser.name.split(/\s+/)[0];
-      welcomeTitle.textContent = `Good to see you, ${first}.`;
-      setStatus("online", data.model?.vision_cloud_enabled ? "Vision AI" : "Online");
-      engineNote.textContent = data.model?.vision_cloud_enabled
-        ? "Cloud Multimodal Vision + Casual Chat + MongoDB Atlas Photo Search"
-        : "Casual chat · Live camera · MongoDB Atlas photo search";
-
+      errorBanner.hidden = true;
       await fetchConversations();
-      fetchPhotos();
-      messageInput.focus();
     } catch (_err) {
-      fetchHealth();
+      errorText.textContent = `Cannot reach server at ${API_BASE}.`;
+      errorBanner.hidden = false;
     }
   }
 
-  // Events
-  menuBtn.addEventListener("click", () => setSidebarOpen(true));
-  closeSidebarBtn.addEventListener("click", () => setSidebarOpen(false));
-  sidebarBackdrop.addEventListener("click", () => setSidebarOpen(false));
+  // ===== Event Bindings =====
+  menuBtn.addEventListener("click", () => setDrawerOpen(true));
+  sidebarBackdrop.addEventListener("click", () => setDrawerOpen(false));
+  toggleSearchBtn.addEventListener("click", () => {
+    drawerSearchWrap.hidden = !drawerSearchWrap.hidden;
+    if (!drawerSearchWrap.hidden) searchInput.focus();
+  });
+  brandPillBtn.addEventListener("click", () => {
+    toggleTheme();
+    showToast(document.documentElement.getAttribute("data-theme") === "dark" ? "Black mode" : "White mode");
+  });
+  topNewChatBtn.addEventListener("click", startNewChat);
   newChatBtn.addEventListener("click", startNewChat);
-  tabChats.addEventListener("click", () => switchSideTab("chats"));
-  tabPhotos.addEventListener("click", () => switchSideTab("photos"));
-  if (themeToggleBtn) {
-    themeToggleBtn.addEventListener("click", () => {
-      const current = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
-      applyTheme(current === "dark" ? "light" : "dark");
-    });
-  }
-  topPhotosBtn.addEventListener("click", openPhotosDrawer);
-  heroSearchPhotosBtn.addEventListener("click", openPhotosDrawer);
-  quickPhotoSearchBtn.addEventListener("click", openPhotosDrawer);
+  userAvatarBtn.addEventListener("click", openSettingsModal);
 
-  cameraBtn.addEventListener("click", openCameraModal);
-  heroCameraBtn.addEventListener("click", openCameraModal);
-  sideCameraBtn.addEventListener("click", openCameraModal);
-  closeCameraBtn.addEventListener("click", closeCameraModal);
-  switchCameraBtn.addEventListener("click", () => {
-    facingMode = facingMode === "environment" ? "user" : "environment";
-    startCamera();
+  menuImagesBtn.addEventListener("click", openPhotosModal);
+  menuLibraryBtn.addEventListener("click", openPhotosModal);
+  menuCameraBtn.addEventListener("click", openCameraModal);
+  menuCustomizeBtn.addEventListener("click", openSettingsModal);
+  menuExploreBtn.addEventListener("click", () => {
+    setDrawerOpen(false);
+    exploreModal.hidden = false;
   });
-  snapPhotoBtn.addEventListener("click", snapPhoto);
-  retakeBtn.addEventListener("click", startCamera);
-  usePhotoBtn.addEventListener("click", () => {
-    if (capturedDataUrl) {
-      setAttachment({
-        dataUrl: capturedDataUrl,
-        filename: `camera-${Date.now().toString().slice(-6)}.jpg`,
-        source: "camera",
-      });
+
+  quickPhotoBtn.addEventListener("click", openPhotosModal);
+  quickCameraBtn.addEventListener("click", openCameraModal);
+  quickWriteBtn.addEventListener("click", () => messageInput.focus());
+
+  // '+' Popover
+  plusBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    plusPopover.hidden = !plusPopover.hidden;
+  });
+  document.addEventListener("click", (e) => {
+    if (!plusPopover.hidden && !plusPopover.contains(e.target) && e.target !== plusBtn) {
+      plusPopover.hidden = true;
     }
-    closeCameraModal();
   });
-  fallbackUploadBtn.addEventListener("click", () => {
-    closeCameraModal();
+  popCameraBtn.addEventListener("click", openCameraModal);
+  popUploadBtn.addEventListener("click", () => {
+    plusPopover.hidden = true;
     photoFileInput.click();
   });
+  popSearchPhotosBtn.addEventListener("click", openPhotosModal);
+  popThemeBtn.addEventListener("click", () => {
+    plusPopover.hidden = true;
+    toggleTheme();
+  });
 
-  attachBtn.addEventListener("click", () => photoFileInput.click());
-  heroUploadBtn.addEventListener("click", () => photoFileInput.click());
-  sideUploadBtn.addEventListener("click", () => photoFileInput.click());
   photoFileInput.addEventListener("change", (e) => {
-    const file = e.target.files?.[0];
-    if (file) handleFileSelected(file, "upload");
+    const f = e.target.files?.[0];
+    if (f) handleFileSelected(f, "upload");
     e.target.value = "";
   });
   removeAttachmentBtn.addEventListener("click", () => setAttachment(null));
 
-  // Clipboard image paste (Ctrl+V)
+  // Clipboard paste + Drag & Drop
   messageInput.addEventListener("paste", (e) => {
-    const items = e.clipboardData?.items || [];
-    for (const item of items) {
+    for (const item of e.clipboardData?.items || []) {
       if (item.type.startsWith("image/")) {
         e.preventDefault();
         handleFileSelected(item.getAsFile(), "upload");
@@ -1065,8 +907,6 @@
       }
     }
   });
-
-  // Drag & drop image onto chat canvas
   let dragDepth = 0;
   mainDropZone.addEventListener("dragenter", (e) => {
     e.preventDefault();
@@ -1075,18 +915,45 @@
   });
   mainDropZone.addEventListener("dragleave", () => {
     dragDepth = Math.max(0, dragDepth - 1);
-    if (dragDepth === 0) dropOverlay.hidden = true;
+    if (!dragDepth) dropOverlay.hidden = true;
   });
   mainDropZone.addEventListener("dragover", (e) => e.preventDefault());
   mainDropZone.addEventListener("drop", (e) => {
     e.preventDefault();
     dragDepth = 0;
     dropOverlay.hidden = true;
-    const file = e.dataTransfer?.files?.[0];
-    if (file) handleFileSelected(file, "upload");
+    const f = e.dataTransfer?.files?.[0];
+    if (f) handleFileSelected(f, "upload");
   });
 
-  // Photo filters & search
+  // Voice mic
+  micBtn.addEventListener("click", toggleVoiceInput);
+
+  // Composer submit
+  messageInput.addEventListener("input", () => {
+    autoResize();
+    updateSendIcon();
+  });
+  messageInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (messageInput.value.trim() || pendingAttachment) sendMessage(messageInput.value);
+    }
+  });
+  chatForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (messageInput.value.trim() || pendingAttachment) {
+      sendMessage(messageInput.value);
+    } else {
+      toggleVoiceInput();
+    }
+  });
+
+  // Photos modal
+  closePhotosModalBtn.addEventListener("click", () => (photosModal.hidden = true));
+  photosModal.addEventListener("click", (e) => { if (e.target === photosModal) photosModal.hidden = true; });
+  modalCameraBtn.addEventListener("click", () => { photosModal.hidden = true; openCameraModal(); });
+  modalUploadBtn.addEventListener("click", () => { photosModal.hidden = true; photoFileInput.click(); });
   document.querySelectorAll(".filter-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
       document.querySelectorAll(".filter-chip").forEach((c) => c.classList.remove("active"));
@@ -1095,23 +962,45 @@
       fetchPhotos(photoSearchInput.value.trim(), photoFilterSource);
     });
   });
-
   photoSearchInput.addEventListener("input", () => {
     clearTimeout(photoSearchTimer);
-    photoSearchTimer = setTimeout(() => {
-      fetchPhotos(photoSearchInput.value.trim(), photoFilterSource);
-    }, 200);
+    photoSearchTimer = setTimeout(() => fetchPhotos(photoSearchInput.value.trim(), photoFilterSource), 180);
   });
 
-  // Lightbox actions
-  closeLightboxBtn.addEventListener("click", () => (lightboxModal.hidden = true));
-  lightboxModal.addEventListener("click", (e) => {
-    if (e.target === lightboxModal) lightboxModal.hidden = true;
+  // Explore modal
+  closeExploreBtn.addEventListener("click", () => (exploreModal.hidden = true));
+  exploreModal.addEventListener("click", (e) => { if (e.target === exploreModal) exploreModal.hidden = true; });
+  exploreGrid.addEventListener("click", (e) => {
+    const item = e.target.closest(".explore-item");
+    if (!item) return;
+    exploreModal.hidden = true;
+    sendMessage(item.getAttribute("data-prompt") || "");
   });
+
+  // Camera modal
+  closeCameraBtn.addEventListener("click", closeCameraModal);
+  cameraModal.addEventListener("click", (e) => { if (e.target === cameraModal) closeCameraModal(); });
+  switchCameraBtn.addEventListener("click", () => {
+    facingMode = facingMode === "environment" ? "user" : "environment";
+    startCamera();
+  });
+  snapPhotoBtn.addEventListener("click", snapPhoto);
+  retakeBtn.addEventListener("click", startCamera);
+  usePhotoBtn.addEventListener("click", () => {
+    if (capturedDataUrl) {
+      setAttachment({ dataUrl: capturedDataUrl, filename: `camera-${Date.now().toString().slice(-6)}.jpg`, source: "camera" });
+    }
+    closeCameraModal();
+  });
+  fallbackUploadBtn.addEventListener("click", () => { closeCameraModal(); photoFileInput.click(); });
+
+  // Lightbox
+  closeLightboxBtn.addEventListener("click", () => (lightboxModal.hidden = true));
+  lightboxModal.addEventListener("click", (e) => { if (e.target === lightboxModal) lightboxModal.hidden = true; });
   askAboutPhotoBtn.addEventListener("click", () => {
     if (!lightboxPhoto) return;
     lightboxModal.hidden = true;
-    setSidebarOpen(false);
+    photosModal.hidden = true;
     setAttachment({
       dataUrl: lightboxPhoto.thumb_data_url || lightboxPhoto.image_data_url,
       filename: lightboxPhoto.filename,
@@ -1124,102 +1013,76 @@
     const color = lightboxPhoto.dominant_colors?.[0]?.name || "";
     lightboxModal.hidden = true;
     photoSearchInput.value = color;
-    openPhotosDrawer();
-    fetchPhotos(color, "");
+    openPhotosModal();
   });
   deletePhotoBtn.addEventListener("click", async () => {
-    if (!lightboxPhoto || !confirm("Delete this photo from MongoDB Atlas?")) return;
-    const res = await apiFetch(`/api/photos/${encodeURIComponent(lightboxPhoto.id)}`, { method: "DELETE" });
-    if (res.ok) {
+    if (!lightboxPhoto || !confirm("Delete this photo?")) return;
+    const r = await apiFetch(`/api/photos/${encodeURIComponent(lightboxPhoto.id)}`, { method: "DELETE" });
+    if (r.ok) {
       lightboxModal.hidden = true;
       fetchPhotos(photoSearchInput.value.trim(), photoFilterSource);
       showToast("Photo deleted");
     }
   });
 
-  retryHealthBtn.addEventListener("click", fetchHealth);
-  settingsBtn.addEventListener("click", openSettingsModal);
+  // Settings & Rename
   closeSettingsBtn.addEventListener("click", () => (settingsModal.hidden = true));
-  settingsModal.addEventListener("click", (e) => {
-    if (e.target === settingsModal) settingsModal.hidden = true;
+  settingsModal.addEventListener("click", (e) => { if (e.target === settingsModal) settingsModal.hidden = true; });
+  settingsThemeBtn.addEventListener("click", toggleTheme);
+  inspectorToggle.addEventListener("change", () => messagesEl.classList.toggle("hide-pipeline", !inspectorToggle.checked));
+  exportBtn.addEventListener("click", () => {
+    if (!activeConversation || !activeMessages.length) return showToast("Nothing to export");
+    const lines = [`# ${activeConversation.title}`, ""];
+    for (const m of activeMessages) lines.push(`### ${m.role === "user" ? (currentUser?.name || "You") : "INIX AI"}`, m.content, "");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" }));
+    a.download = `inix-${Date.now()}.md`;
+    a.click();
+    showToast("Exported Markdown");
+  });
+  clearAllBtn.addEventListener("click", async () => {
+    if (!confirm("Delete ALL chats permanently?")) return;
+    const r = await apiFetch("/api/conversations", { method: "DELETE" });
+    if (r.ok) {
+      settingsModal.hidden = true;
+      startNewChat();
+      fetchConversations();
+      showToast("All chats deleted");
+    }
   });
   logoutBtn.addEventListener("click", async () => {
     await fetch(`${API_BASE}/api/auth/logout`, { method: "POST", credentials: "include", headers: authHeaders() }).catch(() => {});
     localStorage.removeItem("inix_token");
     window.location.replace("login.html");
   });
-  exportBtn.addEventListener("click", exportCurrentChat);
-  activeTitleBtn.addEventListener("click", () => {
-    if (activeConversation) openRenameModal(activeConversation);
-  });
+
   closeRenameBtn.addEventListener("click", () => (renameModal.hidden = true));
   cancelRenameBtn.addEventListener("click", () => (renameModal.hidden = true));
   renameForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const title = renameInput.value.trim();
     if (!renamingConvId || !title) return;
-    const res = await apiFetch(`/api/conversations/${encodeURIComponent(renamingConvId)}`, {
+    const r = await apiFetch(`/api/conversations/${encodeURIComponent(renamingConvId)}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title }),
     });
-    if (res.ok) {
-      const data = await res.json();
-      if (activeConversation?.id === renamingConvId) {
-        activeConversation = data.conversation;
-        updateHeaderTitle();
-      }
+    if (r.ok) {
+      const data = await r.json();
+      if (activeConversation?.id === renamingConvId) activeConversation = data.conversation;
       renameModal.hidden = true;
       fetchConversations(searchInput.value.trim());
-      showToast("Chat renamed");
-    }
-  });
-  clearAllBtn.addEventListener("click", async () => {
-    if (!confirm("Delete ALL conversations permanently?")) return;
-    const res = await apiFetch("/api/conversations", { method: "DELETE" });
-    if (res.ok) {
-      settingsModal.hidden = true;
-      startNewChat();
-      fetchConversations();
-      showToast("All chats cleared");
+      showToast("Renamed");
     }
   });
 
   searchInput.addEventListener("input", () => {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => fetchConversations(searchInput.value.trim()), 200);
+    searchTimer = setTimeout(() => fetchConversations(searchInput.value.trim()), 180);
   });
 
-  inspectorToggle.addEventListener("change", () => {
-    messagesEl.classList.toggle("hide-pipeline", !inspectorToggle.checked);
-  });
+  retryHealthBtn.addEventListener("click", bootstrap);
 
-  messageInput.addEventListener("input", () => {
-    autoResize();
-    updateComposerState();
-  });
-
-  messageInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      if (!sendBtn.disabled) sendMessage(messageInput.value);
-    }
-  });
-
-  chatForm.addEventListener("submit", (e) => {
-    e.preventDefault();
-    sendMessage(messageInput.value);
-  });
-
-  suggestions.addEventListener("click", (e) => {
-    const card = e.target.closest(".suggestion-card");
-    if (card) sendMessage(card.getAttribute("data-prompt") || "");
-  });
-
-  cameraModal.addEventListener("click", (e) => {
-    if (e.target === cameraModal) closeCameraModal();
-  });
-
-  updateComposerState();
+  updateSendIcon();
   bootstrap();
 })();

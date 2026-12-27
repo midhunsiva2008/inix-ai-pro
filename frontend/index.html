@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#000000" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="INIX AI" />
-  <title>INIX AI Pro</title>
+  <title>INIX AI</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
@@ -14,183 +14,170 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Claude-style Sidebar -->
-    <aside class="sidebar" id="sidebar" aria-label="Workspace navigation">
-      <div class="sidebar-top">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <img src="logo-white.png" alt="" class="logo-for-dark" />
-            <img src="logo-black.png" alt="" class="logo-for-light" />
-          </span>
-          <span class="brand-name">INIX</span>
-          <span class="version-badge">Pro</span>
+    <!-- Slide-out Drawer (Screenshot 2 style) -->
+    <aside class="sidebar" id="sidebar" aria-label="Navigation drawer">
+      <div class="drawer-header">
+        <div class="drawer-brand">
+          <img src="logo-black.png" alt="INIX AI" class="drawer-logo logo-for-light" />
+          <img src="logo-white.png" alt="INIX AI" class="drawer-logo logo-for-dark" />
+          <span class="drawer-title">INIX AI</span>
         </div>
         <button
-          class="icon-btn mobile-close-btn"
-          id="closeSidebarBtn"
+          class="circle-btn"
+          id="toggleSearchBtn"
           type="button"
-          aria-label="Close sidebar"
+          title="Search chats"
+          aria-label="Search chats"
         >
-          ✕
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+          </svg>
         </button>
       </div>
 
-      <button class="new-chat-btn" id="newChatBtn" type="button">
-        <span class="plus-icon" aria-hidden="true">+</span>
-        <span>New chat</span>
-      </button>
-
-      <!-- Mode Switcher: Chats / Photos -->
-      <div class="sidebar-tabs" role="tablist" aria-label="Sidebar view">
-        <button type="button" role="tab" id="tabChats" class="side-tab active" aria-selected="true">
-          Chats
-        </button>
-        <button type="button" role="tab" id="tabPhotos" class="side-tab" aria-selected="false">
-          Photos
-        </button>
+      <div class="drawer-search-wrap" id="drawerSearchWrap" hidden>
+        <input
+          type="search"
+          id="searchInput"
+          class="drawer-search-input"
+          placeholder="Search conversations..."
+          aria-label="Search conversations"
+        />
       </div>
 
-      <!-- Chats Panel -->
-      <div class="side-panel" id="chatsPanel">
-        <div class="search-wrap">
-          <span class="search-icon" aria-hidden="true">⌕</span>
-          <input
-            type="search"
-            id="searchInput"
-            class="search-input"
-            placeholder="Search chats..."
-            aria-label="Search conversations"
-          />
-        </div>
+      <div class="drawer-scroll">
+        <!-- Menu items (Screenshot 2 exact clean look) -->
+        <nav class="drawer-menu" aria-label="Workspace features">
+          <button type="button" class="drawer-menu-item" id="menuImagesBtn">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="14" height="14" rx="2.5"></rect>
+              <circle cx="8" cy="8" r="1.4"></circle>
+              <path d="M17 13l-3.2-3.2a1.5 1.5 0 0 0-2.1 0L6 15.5"></path>
+              <path d="M7 20h11a3 3 0 0 0 3-3V7"></path>
+            </svg>
+            <span>Images</span>
+          </button>
 
-        <div class="history-scroll" id="historyList" aria-label="Saved conversations">
+          <button type="button" class="drawer-menu-item" id="menuCameraBtn">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+              <circle cx="12" cy="13" r="4"></circle>
+            </svg>
+            <span>Camera</span>
+          </button>
+
+          <button type="button" class="drawer-menu-item" id="menuLibraryBtn">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5V5a1.5 1.5 0 0 1 3 0v14.5"></path>
+              <path d="M10 19.5V5a1.5 1.5 0 0 1 3 0v14.5"></path>
+              <path d="M16 6l3.5 13"></path>
+            </svg>
+            <span>Library</span>
+          </button>
+
+          <button type="button" class="drawer-menu-item" id="menuCustomizeBtn">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="4" y1="7" x2="20" y2="7"></line>
+              <line x1="4" y1="17" x2="20" y2="17"></line>
+              <circle cx="9" cy="7" r="2.2" fill="var(--bg-sidebar)"></circle>
+              <circle cx="15" cy="17" r="2.2" fill="var(--bg-sidebar)"></circle>
+            </svg>
+            <span>Customize</span>
+          </button>
+
+          <button type="button" class="drawer-menu-item" id="menuExploreBtn">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1.5" transform="rotate(45 17.5 6.5)"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+            </svg>
+            <span>Explore</span>
+          </button>
+        </nav>
+
+        <div class="drawer-divider"></div>
+
+        <!-- Clean saved conversation list (MongoDB Atlas) -->
+        <div class="history-list" id="historyList" aria-label="Saved conversations">
           <div class="history-empty" id="historyEmpty">No conversations yet.</div>
         </div>
       </div>
 
-      <!-- Photos Panel -->
-      <div class="side-panel" id="photosPanel" hidden>
-        <div class="search-wrap">
-          <span class="search-icon" aria-hidden="true">⌕</span>
-          <input
-            type="search"
-            id="photoSearchInput"
-            class="search-input"
-            placeholder="Search color, mood, tag..."
-            aria-label="Search photos"
-          />
-        </div>
+      <!-- Floating bottom bar inside drawer (Screenshot 2: Chat pill + Avatar circle) -->
+      <div class="drawer-footer">
+        <button class="drawer-chat-pill" id="newChatBtn" type="button">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+          </svg>
+          <span>Chat</span>
+        </button>
 
-        <div class="photo-filters" role="group" aria-label="Filter photos">
-          <button type="button" class="filter-chip active" data-source="">All</button>
-          <button type="button" class="filter-chip" data-source="camera">Camera</button>
-          <button type="button" class="filter-chip" data-source="upload">Uploads</button>
-        </div>
-
-        <div class="photo-side-actions">
-          <button type="button" class="mini-tool-btn" id="sideCameraBtn">📷 Camera</button>
-          <button type="button" class="mini-tool-btn" id="sideUploadBtn">＋ Upload</button>
-        </div>
-
-        <div class="photos-grid-scroll" id="photosGrid">
-          <div class="history-empty" id="photosEmpty">
-            No photos saved yet. Snap one with the camera or upload an image.
-          </div>
-        </div>
-      </div>
-
-      <!-- Sidebar Footer -->
-      <div class="sidebar-footer">
-        <div class="db-chip" id="dbChip" data-state="checking">
-          <span class="db-dot" aria-hidden="true"></span>
-          <span id="dbChipText">Checking Atlas...</span>
-        </div>
-
-        <div class="user-card">
-          <div class="user-avatar" id="userAvatar">?</div>
-          <div class="user-meta">
-            <div class="user-name" id="userName">Loading...</div>
-            <div class="user-email" id="userEmail">...</div>
-          </div>
-          <button
-            class="icon-btn ghost"
-            id="settingsBtn"
-            type="button"
-            title="Account & Settings"
-            aria-label="Account and settings"
-          >
-            ⚙
-          </button>
-          <button
-            class="icon-btn ghost danger-hover"
-            id="logoutBtn"
-            type="button"
-            title="Sign out"
-            aria-label="Sign out"
-          >
-            ⎋
-          </button>
-        </div>
+        <button
+          class="drawer-avatar-btn"
+          id="userAvatarBtn"
+          type="button"
+          title="Account & Settings"
+          aria-label="Account and settings"
+        >
+          <span id="userAvatar">?</span>
+        </button>
       </div>
     </aside>
 
     <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
-    <!-- Main Chat Canvas -->
+    <!-- Main Front Page (Screenshot 1 style) -->
     <main class="main-area" id="mainDropZone">
       <div class="drop-overlay" id="dropOverlay" hidden>
         <div class="drop-overlay-card">
-          <span class="drop-icon">🖼</span>
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <path d="M21 15l-5-5L5 21"></path>
+          </svg>
           <strong>Drop photo to analyze & save</strong>
-          <span>Supports JPEG, PNG, and WebP (max 8 MB)</span>
+          <span>JPEG, PNG, or WebP (max 8 MB)</span>
         </div>
       </div>
 
+      <!-- Minimal Floating Top Bar (Screenshot 1) -->
       <header class="topbar">
         <div class="topbar-left">
           <button
-            class="icon-btn menu-btn"
+            class="circle-btn"
             id="menuBtn"
             type="button"
-            aria-label="Open sidebar"
+            aria-label="Open menu"
             aria-expanded="false"
           >
-            ☰
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+              <line x1="5" y1="9.5" x2="19" y2="9.5"></line>
+              <line x1="5" y1="14.5" x2="13.5" y2="14.5"></line>
+            </svg>
           </button>
-          <button
-            class="conv-title-btn"
-            id="activeTitleBtn"
-            type="button"
-            title="Click to rename conversation"
-          >
-            <span id="activeTitleText">New chat</span>
+
+          <button class="brand-pill" id="brandPillBtn" type="button" title="Switch Black / White theme">
+            <img src="logo-black.png" alt="" class="pill-logo logo-for-light" />
+            <img src="logo-white.png" alt="" class="pill-logo logo-for-dark" />
+            <span id="brandPillLabel">INIX AI</span>
           </button>
-          <span class="status-pill" id="statusPill" data-state="checking">
-            <span class="status-dot" aria-hidden="true"></span>
-            <span id="statusText">Connecting</span>
-          </span>
         </div>
 
         <div class="topbar-right">
-          <button class="action-pill-btn" id="themeToggleBtn" type="button" title="Switch Black / White theme">
-            White
-          </button>
-          <button class="action-pill-btn" id="topPhotosBtn" type="button" title="Search your photo library">
-            Photos
-          </button>
-          <label class="toggle-wrap" title="Show tokenizer / mode details under replies">
-            <input type="checkbox" id="inspectorToggle" />
-            <span class="toggle-track" aria-hidden="true"></span>
-            <span class="toggle-label">Details</span>
-          </label>
           <button
-            class="action-pill-btn"
-            id="exportBtn"
+            class="circle-btn"
+            id="topNewChatBtn"
             type="button"
-            title="Export chat as Markdown"
-            hidden
+            title="New chat"
+            aria-label="New chat"
           >
-            Export
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-9-9"></path>
+              <path d="M12 17l-4 1 1-4 8.2-8.2a2 2 0 0 1 2.8 2.8Z"></path>
+            </svg>
           </button>
         </div>
       </header>
@@ -200,147 +187,219 @@
         <button class="retry-btn" id="retryHealthBtn" type="button">Retry</button>
       </div>
 
+      <!-- Scrollable Canvas -->
       <section class="chat-scroll" id="chatScroll" aria-live="polite">
-        <!-- Claude-inspired Welcome Screen -->
+        <!-- Minimal Airy Welcome State (Screenshot 1) -->
         <div class="welcome-view" id="welcomeView">
-          <div class="welcome-mark" aria-hidden="true">
-            <img src="logo-white.png" alt="INIX AI logo" class="logo-for-dark" />
-            <img src="logo-black.png" alt="INIX AI logo" class="logo-for-light" />
-          </div>
-          <h1 class="welcome-title" id="welcomeTitle">How can I help you today?</h1>
-          <p class="welcome-subtitle">
-            Chat casually, snap a photo with your camera, or search everything saved in your library.
-          </p>
-
-          <div class="quick-actions">
-            <button type="button" class="quick-action-btn primary" id="heroCameraBtn">
-              <span aria-hidden="true">📷</span> Open Camera
-            </button>
-            <button type="button" class="quick-action-btn" id="heroUploadBtn">
-              <span aria-hidden="true">🖼</span> Upload Photo
-            </button>
-            <button type="button" class="quick-action-btn" id="heroSearchPhotosBtn">
-              <span aria-hidden="true">🔍</span> Photo Search
-            </button>
+          <div class="welcome-center">
+            <div class="welcome-mark">
+              <img src="logo-black.png" alt="INIX AI" class="logo-for-light" />
+              <img src="logo-white.png" alt="INIX AI" class="logo-for-dark" />
+            </div>
+            <h1 class="welcome-title" id="welcomeTitle">INIX AI</h1>
           </div>
 
-          <div class="suggestions" id="suggestions">
-            <button class="suggestion-card" type="button" data-prompt="Hey! How's your day going?">
-              <span class="chip-cat">Casual Chat</span>
-              <span class="chip-text">Hey! How's your day going?</span>
+          <!-- Clean bottom-left action rows above composer (Screenshot 1) -->
+          <div class="quick-list" id="quickList">
+            <button type="button" class="quick-row" id="quickPhotoBtn">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+                <circle cx="8.5" cy="9" r="1.5"></circle>
+                <path d="M21 15l-4.5-4.5a1.5 1.5 0 0 0-2.1 0L7 18"></path>
+              </svg>
+              <span>Search or analyze a photo</span>
             </button>
-            <button class="suggestion-card" type="button" data-prompt="Find my photos">
-              <span class="chip-cat">Photo Search</span>
-              <span class="chip-text">Find my photos</span>
+
+            <button type="button" class="quick-row" id="quickCameraBtn">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                <circle cx="12" cy="13" r="3.8"></circle>
+              </svg>
+              <span>Take a photo with camera</span>
             </button>
-            <button class="suggestion-card" type="button" data-prompt="I'm bored, tell me a fun fact">
-              <span class="chip-cat">Hangout</span>
-              <span class="chip-text">I'm bored, tell me a fun fact</span>
-            </button>
-            <button class="suggestion-card" type="button" data-prompt="What should I eat tonight?">
-              <span class="chip-cat">Everyday</span>
-              <span class="chip-text">What should I eat tonight?</span>
+
+            <button type="button" class="quick-row" id="quickWriteBtn">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+              </svg>
+              <span>Write or chat casually</span>
             </button>
           </div>
         </div>
 
+        <!-- Messages View -->
         <div class="messages" id="messages" hidden></div>
       </section>
 
-      <!-- Floating Claude-style Composer -->
+      <!-- Floating Capsule Composer (Screenshot 1 bottom pill) -->
       <footer class="composer-area">
-        <div class="composer-shell">
-          <!-- Attached Photo Preview -->
-          <div class="attachment-bar" id="attachmentBar" hidden>
-            <div class="attachment-chip">
-              <img id="attachmentThumb" alt="Attached photo preview" />
-              <div class="attachment-info">
-                <strong id="attachmentName">photo.jpg</strong>
-                <span id="attachmentSource">Uploaded</span>
-              </div>
-              <button
-                type="button"
-                class="attachment-remove"
-                id="removeAttachmentBtn"
-                aria-label="Remove attached photo"
-              >
-                ✕
-              </button>
+        <!-- Attachment Preview Strip -->
+        <div class="attachment-bar" id="attachmentBar" hidden>
+          <div class="attachment-chip">
+            <img id="attachmentThumb" alt="Attached photo preview" />
+            <div class="attachment-info">
+              <strong id="attachmentName">photo.jpg</strong>
+              <span id="attachmentSource">Uploaded</span>
             </div>
+            <button type="button" class="attachment-remove" id="removeAttachmentBtn" aria-label="Remove photo">
+              ✕
+            </button>
           </div>
-
-          <form class="composer-form" id="chatForm" autocomplete="off">
-            <input
-              type="file"
-              id="photoFileInput"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              hidden
-            />
-
-            <textarea
-              id="messageInput"
-              class="message-input"
-              rows="1"
-              placeholder="Reply to INIX... (or paste / drop a photo)"
-              maxlength="2000"
-              aria-label="Message INIX"
-            ></textarea>
-
-            <div class="composer-toolbar">
-              <div class="toolbar-left">
-                <button
-                  type="button"
-                  class="tool-icon-btn"
-                  id="attachBtn"
-                  title="Upload photo"
-                  aria-label="Upload photo"
-                >
-                  <span aria-hidden="true">＋</span>
-                  <span class="tool-label">Photo</span>
-                </button>
-                <button
-                  type="button"
-                  class="tool-icon-btn"
-                  id="cameraBtn"
-                  title="Take photo with camera"
-                  aria-label="Open camera"
-                >
-                  <span aria-hidden="true">📷</span>
-                  <span class="tool-label">Camera</span>
-                </button>
-                <button
-                  type="button"
-                  class="tool-icon-btn"
-                  id="quickPhotoSearchBtn"
-                  title="Search saved photos"
-                  aria-label="Search saved photos"
-                >
-                  <span aria-hidden="true">🔍</span>
-                  <span class="tool-label">Search</span>
-                </button>
-              </div>
-
-              <div class="toolbar-right">
-                <span class="char-count" id="charCount">0</span>
-                <button
-                  class="send-btn"
-                  id="sendBtn"
-                  type="submit"
-                  aria-label="Send message"
-                  title="Send message"
-                >
-                  ↑
-                </button>
-              </div>
-            </div>
-          </form>
         </div>
 
-        <p class="composer-disclaimer" id="engineNote">
-          Casual chat · Live camera · MongoDB Atlas photo search
-        </p>
+        <!-- '+' Popover Menu -->
+        <div class="plus-popover" id="plusPopover" hidden>
+          <button type="button" class="plus-menu-item" id="popCameraBtn">
+            <span>📷</span><span>Camera</span>
+          </button>
+          <button type="button" class="plus-menu-item" id="popUploadBtn">
+            <span>🖼</span><span>Upload Photo</span>
+          </button>
+          <button type="button" class="plus-menu-item" id="popSearchPhotosBtn">
+            <span>🔍</span><span>Photo Search</span>
+          </button>
+          <button type="button" class="plus-menu-item" id="popThemeBtn">
+            <span>◐</span><span id="popThemeLabel">Black Mode</span>
+          </button>
+        </div>
+
+        <form class="composer-pill" id="chatForm" autocomplete="off">
+          <input
+            type="file"
+            id="photoFileInput"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            hidden
+          />
+
+          <button
+            type="button"
+            class="pill-icon-btn"
+            id="plusBtn"
+            title="Add photo, camera, or tools"
+            aria-label="Add photo or open camera"
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+          </button>
+
+          <textarea
+            id="messageInput"
+            class="pill-input"
+            rows="1"
+            placeholder="Ask INIX AI"
+            maxlength="2000"
+            aria-label="Ask INIX AI"
+          ></textarea>
+
+          <button
+            type="button"
+            class="pill-icon-btn"
+            id="micBtn"
+            title="Voice input"
+            aria-label="Voice input"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+              <path d="M5 10a7 7 0 0 0 14 0"></path>
+              <line x1="12" y1="17" x2="12" y2="21"></line>
+            </svg>
+          </button>
+
+          <button
+            class="pill-send-btn"
+            id="sendBtn"
+            type="submit"
+            aria-label="Send message"
+            title="Send message"
+          >
+            <svg id="sendIconWave" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <line x1="5" y1="10" x2="5" y2="14"></line>
+              <line x1="9" y1="7" x2="9" y2="17"></line>
+              <line x1="13" y1="4" x2="13" y2="20"></line>
+              <line x1="17" y1="8" x2="17" y2="16"></line>
+              <line x1="21" y1="11" x2="21" y2="13"></line>
+            </svg>
+            <svg id="sendIconArrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" hidden aria-hidden="true">
+              <line x1="12" y1="19" x2="12" y2="5"></line>
+              <polyline points="5 12 12 5 19 12"></polyline>
+            </svg>
+          </button>
+        </form>
       </footer>
     </main>
+  </div>
+
+  <!-- Photo Search Library Modal (opened via Drawer -> Images / Library / Search) -->
+  <div class="modal-backdrop" id="photosModal" role="dialog" aria-modal="true" aria-labelledby="photosModalTitle" hidden>
+    <div class="modal-card photos-modal-card">
+      <div class="modal-header">
+        <h2 id="photosModalTitle">Images & Photo Search</h2>
+        <button class="icon-btn ghost" id="closePhotosModalBtn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="photos-modal-body">
+        <div class="photos-toolbar">
+          <input
+            type="search"
+            id="photoSearchInput"
+            class="modal-input"
+            placeholder="Search by color (blue, dark), mood, or filename..."
+            aria-label="Search saved photos"
+          />
+          <button type="button" class="secondary-btn" id="modalCameraBtn">Camera</button>
+          <button type="button" class="primary-btn" id="modalUploadBtn">Upload</button>
+        </div>
+
+        <div class="photo-filters" role="group" aria-label="Filter photos">
+          <button type="button" class="filter-chip active" data-source="">All</button>
+          <button type="button" class="filter-chip" data-source="camera">Camera</button>
+          <button type="button" class="filter-chip" data-source="upload">Uploads</button>
+        </div>
+
+        <div class="photos-grid-modal" id="photosGrid">
+          <div class="history-empty" id="photosEmpty">
+            No photos saved yet. Snap one with the camera or upload a photo.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Explore Modal -->
+  <div class="modal-backdrop" id="exploreModal" role="dialog" aria-modal="true" aria-labelledby="exploreTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="exploreTitle">Explore</h2>
+        <button class="icon-btn ghost" id="closeExploreBtn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body explore-grid" id="exploreGrid">
+        <button type="button" class="explore-item" data-prompt="Hey! How's your day going?">
+          <strong>Casual Chat</strong>
+          <span>Hey! How's your day going?</span>
+        </button>
+        <button type="button" class="explore-item" data-prompt="I'm bored, tell me a fun fact">
+          <strong>Fun Fact</strong>
+          <span>I'm bored, tell me a fun fact</span>
+        </button>
+        <button type="button" class="explore-item" data-prompt="What should I eat tonight?">
+          <strong>Food Ideas</strong>
+          <span>What should I eat tonight?</span>
+        </button>
+        <button type="button" class="explore-item" data-prompt="Find my photos">
+          <strong>Photo Search</strong>
+          <span>Find my photos in Atlas</span>
+        </button>
+        <button type="button" class="explore-item" data-prompt="Tell me a joke">
+          <strong>Joke</strong>
+          <span>Make me laugh</span>
+        </button>
+        <button type="button" class="explore-item" data-prompt="What is PyTorch?">
+          <strong>PyTorch Engine</strong>
+          <span>Ask about INIX's local model</span>
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- Live Camera Modal -->
@@ -357,13 +416,12 @@
           <div class="camera-error" id="cameraError" hidden></div>
         </div>
         <canvas id="cameraCanvas" hidden></canvas>
-
         <div class="camera-controls">
-          <button type="button" class="secondary-btn" id="switchCameraBtn">↻ Flip</button>
+          <button type="button" class="secondary-btn" id="switchCameraBtn">Flip</button>
           <button type="button" class="shutter-btn" id="snapPhotoBtn" aria-label="Take photo"></button>
           <button type="button" class="secondary-btn" id="retakeBtn" hidden>Retake</button>
           <button type="button" class="primary-btn" id="usePhotoBtn" hidden>Use Photo</button>
-          <button type="button" class="secondary-btn" id="fallbackUploadBtn">Upload instead</button>
+          <button type="button" class="secondary-btn" id="fallbackUploadBtn">Upload</button>
         </div>
       </div>
     </div>
@@ -386,7 +444,7 @@
           <div class="tag-row" id="lightboxTags"></div>
           <div class="lightbox-actions">
             <button type="button" class="primary-btn" id="askAboutPhotoBtn">Ask in chat</button>
-            <button type="button" class="secondary-btn" id="findSimilarBtn">Find similar color</button>
+            <button type="button" class="secondary-btn" id="findSimilarBtn">Similar color</button>
             <button type="button" class="danger-btn" id="deletePhotoBtn">Delete</button>
           </div>
         </div>
@@ -394,42 +452,50 @@
     </div>
   </div>
 
-  <!-- Settings & Account Modal -->
+  <!-- Customize / Account & Settings Modal -->
   <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="settingsTitle">Account & System</h2>
-        <button class="icon-btn ghost" id="closeSettingsBtn" type="button" aria-label="Close modal">✕</button>
+        <h2 id="settingsTitle">Customize & Account</h2>
+        <button class="icon-btn ghost" id="closeSettingsBtn" type="button" aria-label="Close">✕</button>
       </div>
-
       <div class="modal-body">
+        <div class="setting-row">
+          <div>
+            <strong>Appearance</strong>
+            <span class="muted">Switch between White and Black background</span>
+          </div>
+          <button type="button" class="secondary-btn" id="settingsThemeBtn">Switch to Black</button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <strong>Response details</strong>
+            <span class="muted">Show mode, tokens, and latency under replies</span>
+          </div>
+          <label class="toggle-wrap">
+            <input type="checkbox" id="inspectorToggle" />
+            <span class="toggle-track" aria-hidden="true"></span>
+          </label>
+        </div>
+
         <div class="info-group">
-          <div class="info-label">Profile</div>
+          <div class="info-label">Account & MongoDB Atlas</div>
           <div class="info-grid">
             <div><span class="muted">Name</span><strong id="modalUserName">—</strong></div>
             <div><span class="muted">Email</span><strong id="modalUserEmail">—</strong></div>
             <div><span class="muted">Chats</span><strong id="modalConvCount">0</strong></div>
             <div><span class="muted">Photos</span><strong id="modalPhotoCount">0</strong></div>
-          </div>
-        </div>
-
-        <div class="info-group">
-          <div class="info-label">Database & AI Engine</div>
-          <div class="info-grid">
             <div><span class="muted">Database</span><strong id="modalDbBackend">—</strong></div>
-            <div><span class="muted">DB Name</span><strong id="modalDbName">—</strong></div>
-            <div><span class="muted">Vision Mode</span><strong id="modalVisionMode">—</strong></div>
-            <div><span class="muted">PyTorch Params</span><strong id="modalParams">—</strong></div>
+            <div><span class="muted">Vision</span><strong id="modalVisionMode">—</strong></div>
           </div>
           <p class="modal-note" id="modalDbNote" hidden></p>
         </div>
 
-        <div class="danger-zone">
-          <div>
-            <strong>Delete all conversations</strong>
-            <p class="muted">Removes every saved chat from MongoDB Atlas.</p>
-          </div>
-          <button class="danger-btn" id="clearAllBtn" type="button">Delete All</button>
+        <div class="modal-actions-spread">
+          <button type="button" class="secondary-btn" id="exportBtn">Export Chat</button>
+          <button type="button" class="secondary-btn" id="clearAllBtn">Delete All Chats</button>
+          <button type="button" class="danger-btn" id="logoutBtn">Sign Out</button>
         </div>
       </div>
     </div>
@@ -440,17 +506,10 @@
     <div class="modal-card small">
       <div class="modal-header">
         <h2 id="renameTitle">Rename chat</h2>
-        <button class="icon-btn ghost" id="closeRenameBtn" type="button" aria-label="Close modal">✕</button>
+        <button class="icon-btn ghost" id="closeRenameBtn" type="button" aria-label="Close">✕</button>
       </div>
       <form id="renameForm" class="modal-body">
-        <input
-          type="text"
-          id="renameInput"
-          class="modal-input"
-          maxlength="80"
-          placeholder="Conversation title"
-          required
-        />
+        <input type="text" id="renameInput" class="modal-input" maxlength="80" placeholder="Conversation title" required />
         <div class="modal-actions">
           <button type="button" class="secondary-btn" id="cancelRenameBtn">Cancel</button>
           <button type="submit" class="primary-btn">Save</button>

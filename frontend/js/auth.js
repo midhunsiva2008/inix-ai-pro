@@ -270,7 +270,7 @@
       authThemeToggle.textContent = mode === "dark" ? "White mode" : "Black mode";
     }
   }
-  applyAuthTheme(localStorage.getItem("inix_theme") || "dark");
+  applyAuthTheme(localStorage.getItem("inix_theme") || "light");
   if (authThemeToggle) {
     authThemeToggle.addEventListener("click", () => {
       const current = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
