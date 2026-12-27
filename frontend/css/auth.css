@@ -445,6 +445,27 @@ body {
   .auth-layout { grid-template-columns: 1fr; }
   .brand-panel { display: none; }
   .mobile-brand { display: flex; }
-  .form-panel { min-height: 100vh; padding: 28px 16px; }
-  .auth-card { padding: 26px 20px; }
+  .form-panel {
+    min-height: 100dvh;
+    padding: calc(28px + env(safe-area-inset-top, 0px)) 16px calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+  .auth-card { padding: 24px 18px; }
+  .theme-float-btn {
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    right: 12px;
+  }
+  .field input {
+    font-size: 16px;
+    min-height: 46px;
+  }
+  .submit-btn,
+  .auth-tab {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+}
+
+button,
+.auth-tab {
+  -webkit-tap-highlight-color: transparent;
 }

@@ -471,34 +471,8 @@ body {
   padding: 12px 2px 6px;
 }
 
-.welcome-center {
-  margin: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  opacity: 0.92;
-  padding-bottom: 24px;
-}
-
-.welcome-mark {
-  width: 84px;
-  height: 84px;
-  display: grid;
-  place-items: center;
-}
-
-.welcome-mark img {
-  width: 84px;
-  height: 84px;
-  object-fit: contain;
-}
-
-.welcome-title {
-  font-size: 1.35rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--text);
+.welcome-spacer {
+  flex: 1;
 }
 
 /* Screenshot 1 clean bottom action rows (no boxed cards!) */
@@ -1230,4 +1204,144 @@ body {
   .lightbox-body { grid-template-columns: 1fr; }
   .info-grid { grid-template-columns: 1fr; }
   .photos-toolbar { flex-wrap: wrap; }
+
+  /* Native mobile bottom-sheet modals */
+  .modal-backdrop {
+    align-items: end;
+    padding: 0;
+  }
+
+  .modal-card,
+  .modal-card.small,
+  .modal-card.camera-card,
+  .modal-card.photos-modal-card,
+  .modal-card.lightbox-card {
+    max-width: 100%;
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 24px 24px 0 0;
+    border-bottom: none;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: sheetUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .modal-header {
+    position: relative;
+    padding-top: 22px;
+  }
+
+  .modal-header::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-strong);
+  }
+
+  .shutter-btn {
+    width: 64px;
+    height: 64px;
+  }
+
+  .pill-input,
+  .drawer-search-input,
+  .modal-input {
+    font-size: 16px;
+  }
+
+  .composer-area {
+    padding: 6px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .topbar {
+    height: calc(64px + env(safe-area-inset-top, 0px));
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 8px;
+  }
+
+  .sidebar {
+    padding-top: calc(18px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .chat-scroll {
+    padding: 6px 14px 8px;
+  }
+
+  .photos-grid-modal {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .modal-actions-spread {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .modal-actions-spread #logoutBtn {
+    grid-column: 1 / -1;
+  }
+}
+
+@keyframes sheetUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+/* Mobile touch ergonomics & keyboard-safe viewport */
+.app-shell {
+  height: var(--vvh, 100dvh);
+}
+
+button,
+.history-item,
+.photo-tile,
+.matched-photo-card {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.chat-scroll,
+.drawer-scroll,
+.photos-modal-body {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (hover: none) {
+  .history-actions {
+    opacity: 0.72;
+  }
+}
+
+/* Subtle Install App Banner (Mobile PWA) */
+.install-banner {
+  position: fixed;
+  left: 14px;
+  right: 14px;
+  bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 10px 12px 10px 16px;
+  border-radius: 999px;
+  background: var(--modal-bg);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.85rem;
+  z-index: 28;
+}
+
+.install-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }

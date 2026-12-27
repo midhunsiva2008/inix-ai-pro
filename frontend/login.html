@@ -2,15 +2,18 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#ffffff" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="INIX AI" />
+  <meta name="format-detection" content="telephone=no" />
   <title>Sign In · INIX AI Pro</title>
-  <link rel="manifest" href="manifest.json" />
+  <link rel="manifest" href="manifest.json?v=6" />
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="stylesheet" href="css/auth.css" />
+  <link rel="stylesheet" href="css/auth.css?v=6" />
 </head>
 <body>
   <div class="auth-layout">
@@ -21,13 +24,9 @@
 
       <div class="brand-content">
         <div class="brand-header">
-          <div class="brand-logo" aria-hidden="true">
-            <img src="logo-white.png" alt="INIX AI logo" class="logo-for-dark" />
-            <img src="logo-black.png" alt="INIX AI logo" class="logo-for-light" />
-          </div>
           <div>
             <div class="brand-wordmark">INIX AI</div>
-            <div class="brand-tagline">Conversational Intelligence Workspace</div>
+            <div class="brand-tagline">Conversational AI Workspace</div>
           </div>
         </div>
 
@@ -84,10 +83,6 @@
     <main class="form-panel">
       <button type="button" class="theme-float-btn" id="authThemeToggle">White mode</button>
       <div class="mobile-brand">
-        <div class="brand-logo small" aria-hidden="true">
-          <img src="logo-white.png" alt="INIX AI logo" class="logo-for-dark" />
-          <img src="logo-black.png" alt="INIX AI logo" class="logo-for-light" />
-        </div>
         <span class="brand-wordmark">INIX AI</span>
       </div>
 
@@ -246,6 +241,6 @@
     </main>
   </div>
 
-  <script src="js/auth.js"></script>
+  <script src="js/auth.js?v=6"></script>
 </body>
 </html>

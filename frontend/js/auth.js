@@ -278,6 +278,10 @@
     });
   }
 
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+
   const params = new URLSearchParams(window.location.search);
   if (params.get("mode") === "register") {
     switchTab("register");

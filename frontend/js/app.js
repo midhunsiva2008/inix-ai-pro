@@ -57,6 +57,13 @@
   const popThemeLabel = document.getElementById("popThemeLabel");
 
   const photoFileInput = document.getElementById("photoFileInput");
+  const nativeCameraInput = document.getElementById("nativeCameraInput");
+  const nativeCamBtn = document.getElementById("nativeCamBtn");
+  const installBanner = document.getElementById("installBanner");
+  const installAppBtn = document.getElementById("installAppBtn");
+  const dismissInstallBtn = document.getElementById("dismissInstallBtn");
+  const installSettingRow = document.getElementById("installSettingRow");
+  const settingsInstallBtn = document.getElementById("settingsInstallBtn");
   const attachmentBar = document.getElementById("attachmentBar");
   const attachmentThumb = document.getElementById("attachmentThumb");
   const attachmentName = document.getElementById("attachmentName");
@@ -595,7 +602,6 @@
     const isUser = msg.role === "user";
     const row = document.createElement("div");
     row.className = `message-row ${isUser ? "user" : "assistant"}${options.isError ? " error" : ""}`;
-    if (!isUser) row.appendChild(createLogoMarkElement());
     const content = document.createElement("div");
     content.className = "msg-content";
 
@@ -679,7 +685,6 @@
     messagesEl.hidden = false;
     const row = document.createElement("div");
     row.className = "message-row assistant";
-    row.appendChild(createLogoMarkElement());
     const content = document.createElement("div");
     content.className = "msg-content";
     const dots = document.createElement("div");
@@ -993,6 +998,14 @@
     closeCameraModal();
   });
   fallbackUploadBtn.addEventListener("click", () => { closeCameraModal(); photoFileInput.click(); });
+  if (nativeCamBtn && nativeCameraInput) {
+    nativeCamBtn.addEventListener("click", () => { closeCameraModal(); nativeCameraInput.click(); });
+    nativeCameraInput.addEventListener("change", (e) => {
+      const f = e.target.files?.[0];
+      if (f) handleFileSelected(f, "camera");
+      e.target.value = "";
+    });
+  }
 
   // Lightbox
   closeLightboxBtn.addEventListener("click", () => (lightboxModal.hidden = true));
@@ -1082,6 +1095,92 @@
   });
 
   retryHealthBtn.addEventListener("click", bootstrap);
+
+  // ===== Mobile Keyboard-Safe Viewport =====
+  function syncViewportHeight() {
+    const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    document.documentElement.style.setProperty("--vvh", `${Math.round(h)}px`);
+  }
+  syncViewportHeight();
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", () => {
+      syncViewportHeight();
+      if (!messagesEl.hidden) scrollToBottom();
+    });
+  } else {
+    window.addEventListener("resize", syncViewportHeight);
+  }
+
+  // ===== Mobile Edge-Swipe Gesture for Drawer =====
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchMode = null;
+  document.addEventListener("touchstart", (e) => {
+    const t = e.touches[0];
+    if (!t) return;
+    touchStartX = t.clientX;
+    touchStartY = t.clientY;
+    if (sidebar.classList.contains("open")) {
+      touchMode = "close";
+    } else if (t.clientX <= 28) {
+      touchMode = "open";
+    } else {
+      touchMode = null;
+    }
+  }, { passive: true });
+
+  document.addEventListener("touchend", (e) => {
+    if (!touchMode) return;
+    const t = e.changedTouches[0];
+    if (!t) return;
+    const dx = t.clientX - touchStartX;
+    const dy = Math.abs(t.clientY - touchStartY);
+    if (dy < 60) {
+      if (touchMode === "open" && dx > 55) setDrawerOpen(true);
+      if (touchMode === "close" && dx < -55) setDrawerOpen(false);
+    }
+    touchMode = null;
+  }, { passive: true });
+
+  // ===== PWA Service Worker & Install Prompt =====
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+
+  let deferredInstallPrompt = null;
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (installSettingRow) installSettingRow.hidden = false;
+    if (installBanner && localStorage.getItem("inix_install_dismissed") !== "1") {
+      installBanner.hidden = false;
+    }
+  });
+
+  async function triggerInstall() {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    const res = await deferredInstallPrompt.userChoice.catch(() => ({}));
+    deferredInstallPrompt = null;
+    if (installBanner) installBanner.hidden = true;
+    if (installSettingRow) installSettingRow.hidden = true;
+    if (res.outcome === "accepted") showToast("Installed INIX AI!");
+  }
+
+  if (installAppBtn) installAppBtn.addEventListener("click", triggerInstall);
+  if (settingsInstallBtn) settingsInstallBtn.addEventListener("click", triggerInstall);
+  if (dismissInstallBtn) {
+    dismissInstallBtn.addEventListener("click", () => {
+      if (installBanner) installBanner.hidden = true;
+      localStorage.setItem("inix_install_dismissed", "1");
+    });
+  }
+
+  window.addEventListener("appinstalled", () => {
+    if (installBanner) installBanner.hidden = true;
+    if (installSettingRow) installSettingRow.hidden = true;
+    showToast("INIX AI added to Home Screen");
+  });
 
   updateSendIcon();
   bootstrap();
