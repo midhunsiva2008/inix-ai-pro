@@ -461,7 +461,7 @@ def call_free_pollinations_chat(
 def call_wikipedia_answer(prompt: str, language: str = "en-US") -> tuple[str | None, str | None]:
     """Direct factual answer lookup via Wikipedia REST API (works reliably on Render, zero key)."""
     q = re.sub(
-        r"^(?:what is|what's|whats|who is|who was|where is|when was|tell me about|explain|define|meaning of)\s+(?:a|an|the)?\s*",
+        r"^(?:what is|what's|whats|which is|who is|who was|where is|when was|when is|tell me about|explain|define|meaning of|capital of)\s+(?:a|an|the)?\s*",
         "",
         prompt.strip(),
         flags=re.IGNORECASE,
@@ -473,42 +473,38 @@ def call_wikipedia_answer(prompt: str, language: str = "en-US") -> tuple[str | N
     if lang_code not in {"en", "ta", "hi", "te", "ml", "kn", "es", "fr", "de", "ar", "ja"}:
         lang_code = "en"
 
-    try:
-        search_url = (
-            f"https://{lang_code}.wikipedia.org/w/api.php"
-            f"?action=opensearch&search={urllib.parse.quote(q)}&limit=1&namespace=0&format=json"
-        )
-        req = urllib.request.Request(search_url, headers={"User-Agent": "INIX-AI-Pro/2.0 (educational)"})
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        titles = data[1] if isinstance(data, list) and len(data) > 1 else []
-        if not titles and lang_code != "en":
+    langs_to_try = [lang_code, "en"] if lang_code != "en" else ["en"]
+    for lc in langs_to_try:
+        try:
             search_url = (
-                f"https://en.wikipedia.org/w/api.php"
+                f"https://{lc}.wikipedia.org/w/api.php"
                 f"?action=opensearch&search={urllib.parse.quote(q)}&limit=1&namespace=0&format=json"
             )
-            req = urllib.request.Request(search_url, headers={"User-Agent": "INIX-AI-Pro/2.0 (educational)"})
-            with urllib.request.urlopen(req, timeout=8) as resp:
+            req = urllib.request.Request(
+                search_url,
+                headers={"User-Agent": "INIX-AI-Pro/2.0 (https://inix-ai-pro.onrender.com)"},
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             titles = data[1] if isinstance(data, list) and len(data) > 1 else []
-            lang_code = "en"
+            if not titles:
+                continue
 
-        if not titles:
-            return None, None
-
-        title = titles[0]
-        sum_url = f"https://{lang_code}.wikipedia.org/api/rest_v1/page/summary/{urllib.parse.quote(title.replace(' ', '_'))}"
-        req = urllib.request.Request(sum_url, headers={"User-Agent": "INIX-AI-Pro/2.0 (educational)"})
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            summary = json.loads(resp.read().decode("utf-8"))
-        extract = str(summary.get("extract", "")).strip()
-        if extract:
-            # Keep it crisp (first 2-3 sentences)
-            sentences = re.split(r"(?<=[.!?])\s+", extract)
-            short = " ".join(sentences[:3]).strip()
-            return short, f"wikipedia:{lang_code}"
-    except Exception:
-        pass
+            title = titles[0]
+            sum_url = f"https://{lc}.wikipedia.org/api/rest_v1/page/summary/{urllib.parse.quote(title.replace(' ', '_'))}"
+            req = urllib.request.Request(
+                sum_url,
+                headers={"User-Agent": "INIX-AI-Pro/2.0 (https://inix-ai-pro.onrender.com)"},
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                summary = json.loads(resp.read().decode("utf-8"))
+            extract = str(summary.get("extract", "")).strip()
+            if extract:
+                sentences = re.split(r"(?<=[.!?])\s+", extract)
+                short = " ".join(sentences[:3]).strip()
+                return short, f"wikipedia:{lc}"
+        except Exception:
+            continue
     return None, None
 
 

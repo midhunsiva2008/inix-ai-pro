@@ -386,13 +386,13 @@ def generate_conversational_reply(
                 "device": "cpu",
             }
 
-    # 3. Direct PyTorch Transformer check for INIX-specific questions in English
+    # 3. Direct PyTorch Transformer check for explicit INIX-project questions in English (word-boundary matched!)
     if not photo_doc and language.startswith("en") and engine.ready and engine.tokenizer is not None:
-        inix_exact = ("inix", "midhun", "santhosh", "muthayammal", "health endpoint", "chat endpoint", "your name", "who built you", "who created you")
+        inix_exact_pattern = r"\b(inix|muthayammal|santhosh|who built you|who created you)\b"
         tokens = engine.tokenizer.tokenize(cleaned)
         unknowns = engine.tokenizer.unknown_tokens(cleaned)
         unk_ratio = (len(unknowns) / max(len(tokens), 1)) if tokens else 1.0
-        if any(h in low for h in inix_exact) and unk_ratio <= 0.45:
+        if re.search(inix_exact_pattern, low) and unk_ratio <= 0.45:
             pt_answer, pt_pipeline = engine.generate_reply(cleaned)
             pt_pipeline["mode"] = "pytorch_transformer"
             return pt_answer, pt_pipeline
@@ -462,28 +462,7 @@ def generate_conversational_reply(
             "device": "cpu",
         }
 
-    # 6. Check PyTorch Transformer for domain-trained queries with strong vocabulary overlap
-    pt_answer = ""
-    pt_pipeline: dict[str, Any] = {}
-    if engine.ready and engine.tokenizer is not None:
-        tokens = engine.tokenizer.tokenize(cleaned)
-        unknowns = engine.tokenizer.unknown_tokens(cleaned)
-        unk_ratio = (len(unknowns) / max(len(tokens), 1)) if tokens else 1.0
-        # Let PyTorch shine on its trained INIX/AI/PyTorch/FastAPI questions
-        in_domain_hints = (
-            "inix", "pytorch", "fastapi", "uvicorn", "tokenizer", "tokenization",
-            "checkpoint", "vocabulary", "cors", "greedy", "transformer", "neural",
-            "midhun", "santhosh", "muthayammal", "health endpoint", "chat endpoint",
-            "your name", "who built", "who created", "how do you work", "your architecture",
-            "your limitations", "wsl", "html", "css", "javascript", "nlp", "machine learning",
-            "artificial intelligence", "json", "api",
-        )
-        if any(h in low for h in in_domain_hints) and unk_ratio <= 0.45:
-            pt_answer, pt_pipeline = engine.generate_reply(cleaned)
-            pt_pipeline["mode"] = "pytorch_transformer"
-            return pt_answer, pt_pipeline
-
-    # 7. Rich casual conversation rules (Claude-like warmth!)
+    # 6. Casual conversation rules (greetings/thanks/etc.) — general factual questions go straight to Wikipedia/DuckDuckGo!
     for pattern, responses in _CASUAL_RULES:
         if re.search(pattern, low):
             reply = random.choice(responses).format(first=first)
